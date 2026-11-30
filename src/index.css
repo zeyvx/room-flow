@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Commissioner', 'Source Sans 3', system-ui, sans-serif;
+    --font-sans: 'Source Sans 3', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+    --bg-stone: #EAE7E1;
+    --bg-limestone: #F7F6F2;
+    --bg-recessed: #E2DFD7;
+    --bg-graphite: #1E242B;
+    --border-hairline: #D5D0C7;
+    --border-strong: #B8B2A6;
+    --ink: #1C2026;
+    --ink-muted: #5C626B;
+    --navy: #1F487E;
+    --brass: #9A6B21;
+    --pine: #1E6B4B;
+    --crimson: #A82828;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg-stone);
+    color: var(--ink);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Architectural limestone drafting sheet for campus floor plans */
+.blueprint-stone {
+  background-color: #F4F2EC;
+  background-image:
+    linear-gradient(to right, rgba(30, 36, 43, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 36, 43, 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Clean institutional scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #E2DFD7;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #B8B2A6;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #8B857A;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

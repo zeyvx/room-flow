@@ -1,0 +1,6 @@
+{
+  "name": "RoomFlow",
+  "description": "Система управления кабинетами, ключами, расписанием и заявками на ремонт оборудования для образовательных учреждений (веб-панель администратора и Telegram Mini App).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
