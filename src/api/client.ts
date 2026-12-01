@@ -4,6 +4,7 @@ import type {
   DefectPriority,
   DefectStatus,
   RoomType,
+  TelegramBotStatus,
   UserProfile,
   UserRole,
   WorkspaceSnapshot,
@@ -71,10 +72,23 @@ export const roomFlowApi = {
     return data;
   },
 
-  async login(email: string, password: string): Promise<AuthSessionResponse> {
+  async login(
+    email: string,
+    password: string,
+    telegramInitData?: string,
+  ): Promise<AuthSessionResponse> {
     const data = await apiRequest<AuthSessionResponse>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, telegramInitData }),
+    });
+    setAuthToken(data.token);
+    return data;
+  },
+
+  async loginWithTelegramWebApp(initData: string): Promise<AuthSessionResponse> {
+    const data = await apiRequest<AuthSessionResponse>('/api/auth/telegram-webapp', {
+      method: 'POST',
+      body: JSON.stringify({ initData }),
     });
     setAuthToken(data.token);
     return data;
@@ -149,6 +163,21 @@ export const roomFlowApi = {
     return apiRequest('/api/schedule', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  },
+
+  updateScheduleSlot(
+    slotId: string,
+    patch: {
+      roomId?: string;
+      startTime?: string;
+      endTime?: string;
+      slotState?: 'completed' | 'active' | 'upcoming';
+    },
+  ) {
+    return apiRequest(`/api/schedule/${encodeURIComponent(slotId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
     });
   },
 
@@ -246,6 +275,23 @@ export const roomFlowApi = {
 
   resetToEmpty() {
     return apiRequest('/api/admin/reset-empty', {
+      method: 'POST',
+    });
+  },
+
+  getTelegramStatus(): Promise<TelegramBotStatus> {
+    return apiRequest<TelegramBotStatus>('/api/telegram/status');
+  },
+
+  configureTelegramBot(token: string): Promise<TelegramBotStatus> {
+    return apiRequest<TelegramBotStatus>('/api/telegram/configure', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    });
+  },
+
+  disconnectTelegramBot(): Promise<TelegramBotStatus> {
+    return apiRequest<TelegramBotStatus>('/api/telegram/disconnect', {
       method: 'POST',
     });
   },

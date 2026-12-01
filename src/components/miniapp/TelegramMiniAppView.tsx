@@ -64,6 +64,7 @@ interface TelegramMiniAppViewProps {
     photoDataUrl?: string | null;
   }) => Promise<void>;
   onSwitchToRoleModal: () => void;
+  standaloneTelegram?: boolean;
 }
 
 const DEFECT_CATEGORIES: DefectCategory[] = [
@@ -91,6 +92,7 @@ export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = ({
   onReturnKey,
   onCreateDefect,
   onSwitchToRoleModal,
+  standaloneTelegram = false,
 }) => {
   const nowMs = useLiveClock(1000);
   const [activeTab, setActiveTab] = useState<MiniAppTab>('rooms');
@@ -178,8 +180,7 @@ export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = ({
       (u) =>
         u.active &&
         u.id !== sheetKey.holderId &&
-        u.institutionIds.includes(sheetKey.institutionId) &&
-        (u.role === 'teacher' || u.role === 'admin' || u.role === 'technician'),
+        (u.role === 'super_admin' || u.institutionIds.includes(sheetKey.institutionId)),
     );
   }, [users, sheetKey]);
 
@@ -191,8 +192,7 @@ export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = ({
       (u) =>
         u.active &&
         u.id !== currentUser.id &&
-        u.institutionIds.includes(room.institutionId) &&
-        u.role === 'teacher',
+        (u.role === 'super_admin' || u.institutionIds.includes(room.institutionId)),
     );
     setTransferTargetId(firstCandidate?.id || '');
   };
@@ -282,60 +282,66 @@ export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = ({
     }
   };
 
-  const isPhoneFrame = previewMode === 'mobile390';
+  const isPhoneFrame = !standaloneTelegram && previewMode === 'mobile390';
 
   return (
-    <div className="space-y-4">
-      <div className="hidden items-center justify-between gap-4 rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] px-4 py-3 md:flex">
-        <div className="flex items-center gap-3 text-xs text-[#5C626B]">
-          <span className="font-display font-bold text-[#1C2026]">
-            Мобильный терминал сотрудника (Telegram Mini App)
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            Профиль: <strong className="font-semibold text-[#1F487E]">{currentUser.fullName}</strong>{' '}
-            ({ROLE_LABELS[currentUser.role]})
-          </span>
-          <button
-            type="button"
-            onClick={onSwitchToRoleModal}
-            className="font-semibold text-[#1F487E] hover:underline whitespace-nowrap"
-          >
-            Сменить профиль
-          </button>
-        </div>
+    <div className={standaloneTelegram ? 'min-h-screen bg-[#EAE7E1]' : 'space-y-4'}>
+      {!standaloneTelegram && (
+        <div className="hidden items-center justify-between gap-4 rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] px-4 py-3 md:flex">
+          <div className="flex items-center gap-3 text-xs text-[#5C626B]">
+            <span className="font-display font-bold text-[#1C2026]">
+              Мобильный терминал сотрудника (Telegram Mini App)
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Профиль: <strong className="font-semibold text-[#1F487E]">{currentUser.fullName}</strong>{' '}
+              ({ROLE_LABELS[currentUser.role]})
+            </span>
+            <button
+              type="button"
+              onClick={onSwitchToRoleModal}
+              className="font-semibold text-[#1F487E] hover:underline whitespace-nowrap"
+            >
+              Сменить профиль
+            </button>
+          </div>
 
-        <div className="flex items-center gap-1 rounded-md border border-[#D5D0C7] bg-[#EFECE6] p-0.5">
-          <button
-            type="button"
-            onClick={() => setPreviewMode('responsive')}
-            className={`flex min-h-[30px] items-center gap-1.5 rounded px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-              previewMode === 'responsive'
-                ? 'bg-[#1E242B] text-white'
-                : 'text-[#5C626B] hover:text-[#1C2026]'
-            }`}
-          >
-            <Desktop weight="regular" className="h-3.5 w-3.5" />
-            Полная ширина
-          </button>
-          <button
-            type="button"
-            onClick={() => setPreviewMode('mobile390')}
-            className={`flex min-h-[30px] items-center gap-1.5 rounded px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-              previewMode === 'mobile390'
-                ? 'bg-[#1E242B] text-white'
-                : 'text-[#5C626B] hover:text-[#1C2026]'
-            }`}
-          >
-            <DeviceMobile weight="regular" className="h-3.5 w-3.5" />
-            Мобильный (390px)
-          </button>
+          <div className="flex items-center gap-1 rounded-md border border-[#D5D0C7] bg-[#EFECE6] p-0.5">
+            <button
+              type="button"
+              onClick={() => setPreviewMode('responsive')}
+              className={`flex min-h-[30px] items-center gap-1.5 rounded px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                previewMode === 'responsive'
+                  ? 'bg-[#1E242B] text-white'
+                  : 'text-[#5C626B] hover:text-[#1C2026]'
+              }`}
+            >
+              <Desktop weight="regular" className="h-3.5 w-3.5" />
+              Полная ширина
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewMode('mobile390')}
+              className={`flex min-h-[30px] items-center gap-1.5 rounded px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                previewMode === 'mobile390'
+                  ? 'bg-[#1E242B] text-white'
+                  : 'text-[#5C626B] hover:text-[#1C2026]'
+              }`}
+            >
+              <DeviceMobile weight="regular" className="h-3.5 w-3.5" />
+              Мобильный (390px)
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       <div
-        className={`relative mx-auto flex flex-col overflow-hidden rounded-xl border border-[#D5D0C7] bg-[#EAE7E1] shadow-sm ${
-          isPhoneFrame ? 'h-[760px] max-w-[390px]' : 'min-h-[680px] w-full'
+        className={`relative mx-auto flex flex-col overflow-hidden bg-[#EAE7E1] ${
+          standaloneTelegram
+            ? 'min-h-screen w-full'
+            : isPhoneFrame
+              ? 'h-[760px] max-w-[390px] rounded-xl border border-[#D5D0C7] shadow-sm'
+              : 'min-h-[680px] w-full rounded-xl border border-[#D5D0C7] shadow-sm'
         }`}
       >
         <div className="flex h-[58px] shrink-0 items-center justify-between gap-3 border-b border-[#2D343E] bg-[#1E242B] px-4 text-[#F4F2ED]">

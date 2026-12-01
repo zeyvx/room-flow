@@ -56,6 +56,7 @@ export interface UserProfile {
   department: string;
   institutionIds: string[];
   active: boolean;
+  telegramLinked?: boolean;
 }
 
 export interface Room {
@@ -160,4 +161,15 @@ export interface AuthSessionResponse {
   token: string;
   user: UserProfile;
   demoSwitchEnabled: boolean;
+}
+
+export interface TelegramBotStatus {
+  configured: boolean;
+  connected: boolean;
+  botUsername: string | null;
+  botName: string | null;
+  mode: 'polling' | 'webhook' | 'inactive';
+  miniAppUrl: string;
+  source: 'env' | 'runtime' | 'none';
+  lastError: string | null;
 }

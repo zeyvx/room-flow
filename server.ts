@@ -10,6 +10,7 @@ import {
   verifyPassword,
   type StoredUserRecord,
 } from './src/server/store.ts';
+import { telegramBotService } from './src/server/telegramBot.ts';
 import type {
   DefectCategory,
   DefectPriority,
@@ -224,6 +225,8 @@ async function startServer() {
   app.post('/api/auth/login', (req, res) => {
     const email = typeof req.body?.email === 'string' ? req.body.email : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const telegramInitData =
+      typeof req.body?.telegramInitData === 'string' ? req.body.telegramInitData : '';
     if (!email || !password) {
       res.status(400).json({ error: 'Укажите email и пароль' });
       return;
@@ -231,6 +234,44 @@ async function startServer() {
     const user = roomFlowStore.findUserByEmail(email);
     if (!user || !verifyPassword(password, user.passwordHash)) {
       res.status(401).json({ error: 'Неверный email или пароль' });
+      return;
+    }
+
+    let publicUser = toPublicUser(user);
+    if (telegramInitData) {
+      const tgUser = telegramBotService.verifyWebAppInitData(telegramInitData);
+      if (tgUser) {
+        publicUser = roomFlowStore.linkTelegramAccount(user.id, tgUser.id, tgUser.username);
+      }
+    }
+
+    res.json({
+      token: signSessionToken(user.id),
+      user: publicUser,
+      demoSwitchEnabled: DEMO_SWITCH_ENABLED,
+    });
+  });
+
+  app.post('/api/auth/telegram-webapp', (req, res) => {
+    const initData = typeof req.body?.initData === 'string' ? req.body.initData : '';
+    if (!initData) {
+      res.status(400).json({ error: 'Отсутствуют данные Telegram WebApp' });
+      return;
+    }
+    const tgUser = telegramBotService.verifyWebAppInitData(initData);
+    if (!tgUser) {
+      res.status(401).json({
+        error: 'Не удалось проверить подпись Telegram Mini App. Убедитесь, что бот подключён.',
+      });
+      return;
+    }
+    const user = roomFlowStore.findOrLinkTelegramUser(tgUser.id, tgUser.username);
+    if (!user) {
+      res.status(404).json({
+        error: 'Профиль Telegram не привязан к учётной записи сотрудника',
+        needsBinding: true,
+        telegramUsername: tgUser.username ? `@${tgUser.username}` : null,
+      });
       return;
     }
     res.json({
@@ -467,6 +508,42 @@ async function startServer() {
           slotState,
         });
         res.status(201).json({ slot });
+      } catch (err) {
+        const mapped = mapStoreError(err);
+        res.status(mapped.status).json({ error: mapped.message });
+      }
+    },
+  );
+
+  app.patch(
+    '/api/schedule/:slotId',
+    requireAuth,
+    requireRoles(['super_admin', 'admin']),
+    (req: AuthedRequest, res) => {
+      try {
+        const roomId = typeof req.body?.roomId === 'string' ? req.body.roomId : undefined;
+        const startTime =
+          typeof req.body?.startTime === 'string' ? req.body.startTime : undefined;
+        const endTime = typeof req.body?.endTime === 'string' ? req.body.endTime : undefined;
+        const slotState =
+          req.body?.slotState === 'completed' ||
+          req.body?.slotState === 'active' ||
+          req.body?.slotState === 'upcoming'
+            ? req.body.slotState
+            : undefined;
+
+        if (!roomId && !startTime && !endTime && !slotState) {
+          res.status(400).json({ error: 'Не указаны изменения для занятия' });
+          return;
+        }
+
+        const slot = roomFlowStore.updateScheduleSlot(req.authUser!, String(req.params.slotId), {
+          roomId,
+          startTime,
+          endTime,
+          slotState,
+        });
+        res.json({ slot });
       } catch (err) {
         const mapped = mapStoreError(err);
         res.status(mapped.status).json({ error: mapped.message });
@@ -726,6 +803,62 @@ async function startServer() {
     },
   );
 
+  // Telegram Mini App Bot routes
+  const getOriginHint = (req: Request): string | undefined => {
+    const host = req.get('x-forwarded-host') || req.get('host');
+    if (!host) return undefined;
+    const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
+    return `${proto}://${host}`;
+  };
+
+  app.get('/api/telegram/status', requireAuth, (req: AuthedRequest, res) => {
+    res.json(telegramBotService.getStatus(getOriginHint(req)));
+  });
+
+  app.post(
+    '/api/telegram/configure',
+    requireAuth,
+    requireRoles(['super_admin']),
+    async (req: AuthedRequest, res) => {
+      try {
+        const token = typeof req.body?.token === 'string' ? req.body.token : '';
+        if (!token.trim()) {
+          res.status(400).json({ error: 'Укажите токен Telegram-бота от @BotFather' });
+          return;
+        }
+        const status = await telegramBotService.setRuntimeToken(token, getOriginHint(req));
+        res.json(status);
+      } catch (err) {
+        res.status(400).json({
+          error: err instanceof Error ? err.message : 'Не удалось подключить Telegram-бота',
+        });
+      }
+    },
+  );
+
+  app.post(
+    '/api/telegram/disconnect',
+    requireAuth,
+    requireRoles(['super_admin']),
+    (req: AuthedRequest, res) => {
+      res.json(telegramBotService.disconnectRuntime(getOriginHint(req)));
+    },
+  );
+
+  app.post('/api/telegram/webhook', async (req, res) => {
+    const secretHeader = req.header('x-telegram-bot-api-secret-token');
+    if (!telegramBotService.verifyWebhookSecret(secretHeader)) {
+      res.status(403).json({ error: 'Invalid webhook secret' });
+      return;
+    }
+    try {
+      await telegramBotService.handleUpdate(req.body, getOriginHint(req));
+    } catch {
+      // Acknowledge update so Telegram doesn't retry endlessly
+    }
+    res.json({ ok: true });
+  });
+
   // CSV Report Export
   app.get('/api/reports/audit.csv', requireAuth, (req: AuthedRequest, res) => {
     const instParam =
@@ -776,6 +909,7 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`RoomFlow server listening on http://0.0.0.0:${PORT}`);
+    void telegramBotService.initializeOnBoot();
   });
 }
 

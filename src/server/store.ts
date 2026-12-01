@@ -19,6 +19,7 @@ import type {
 
 export interface StoredUserRecord extends UserProfile {
   passwordHash: string;
+  telegramChatId?: number | null;
 }
 
 export interface RoomFlowDatabase {
@@ -64,6 +65,7 @@ export function toPublicUser(user: StoredUserRecord): UserProfile {
     department: user.department,
     institutionIds: [...user.institutionIds],
     active: user.active,
+    telegramLinked: Boolean(user.telegramChatId),
   };
 }
 
@@ -107,6 +109,7 @@ function createEmptyDatabase(): RoomFlowDatabase {
 
 export class RoomFlowStore {
   private db: RoomFlowDatabase;
+  private notificationListener: ((notification: NotificationItem, recipient?: StoredUserRecord) => void) | null = null;
 
   constructor() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -145,6 +148,12 @@ export class RoomFlowStore {
     return this.db.users;
   }
 
+  setNotificationListener(
+    listener: ((notification: NotificationItem, recipient?: StoredUserRecord) => void) | null,
+  ): void {
+    this.notificationListener = listener;
+  }
+
   findUserById(userId: string): StoredUserRecord | undefined {
     return this.db.users.find((u) => u.id === userId && u.active);
   }
@@ -152,6 +161,58 @@ export class RoomFlowStore {
   findUserByEmail(email: string): StoredUserRecord | undefined {
     const normalized = email.trim().toLowerCase();
     return this.db.users.find((u) => u.email.toLowerCase() === normalized && u.active);
+  }
+
+  findOrLinkTelegramUser(
+    telegramChatId: number,
+    username?: string,
+  ): StoredUserRecord | undefined {
+    const byId = this.db.users.find((u) => u.active && u.telegramChatId === telegramChatId);
+    if (byId) return byId;
+
+    if (username) {
+      const normalizedHandle = `@${username.replace(/^@/, '').trim().toLowerCase()}`;
+      const byHandle = this.db.users.find(
+        (u) => u.active && u.telegramHandle.trim().toLowerCase() === normalizedHandle,
+      );
+      if (byHandle) {
+        byHandle.telegramChatId = telegramChatId;
+        this.persist();
+        return byHandle;
+      }
+    }
+    return undefined;
+  }
+
+  linkTelegramAccount(userId: string, telegramChatId: number, username?: string): UserProfile {
+    const target = this.findUserById(userId);
+    if (!target) throw new Error('USER_NOT_FOUND');
+
+    for (const u of this.db.users) {
+      if (u.id !== target.id && u.telegramChatId === telegramChatId) {
+        u.telegramChatId = null;
+      }
+    }
+
+    target.telegramChatId = telegramChatId;
+    if (username) {
+      const clean = username.replace(/^@/, '').trim();
+      if (clean) target.telegramHandle = `@${clean}`;
+    }
+    this.persist();
+    return toPublicUser(target);
+  }
+
+  getBotSummaryForUser(user: StoredUserRecord) {
+    const allowedIds = this.getAllowedInstitutionIds(user);
+    const rooms = this.db.rooms.filter((r) => allowedIds.includes(r.institutionId));
+    const keys = this.db.keys.filter((k) => allowedIds.includes(k.institutionId));
+    const myKeys = keys.filter((k) => k.holderId === user.id && k.status !== 'available');
+    const freeRooms = rooms.filter((r) => {
+      const k = keys.find((item) => item.roomId === r.id);
+      return r.status === 'active' && k?.status === 'available';
+    });
+    return { rooms, keys, myKeys, freeRooms };
   }
 
   getAllowedInstitutionIds(user: StoredUserRecord): string[] {
@@ -238,12 +299,17 @@ export class RoomFlowStore {
   }
 
   private addNotification(entry: Omit<NotificationItem, 'id' | 'createdAt' | 'read'>): void {
-    this.db.notifications.unshift({
+    const item: NotificationItem = {
       id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
       read: false,
       createdAt: new Date().toISOString(),
       ...entry,
-    });
+    };
+    this.db.notifications.unshift(item);
+    if (this.notificationListener) {
+      const recipient = item.recipientUserId ? this.findUserById(item.recipientUserId) : undefined;
+      this.notificationListener(item, recipient);
+    }
   }
 
   issueKey(
@@ -580,6 +646,58 @@ export class RoomFlowStore {
     return slot;
   }
 
+  updateScheduleSlot(
+    actor: StoredUserRecord,
+    slotId: string,
+    patch: {
+      roomId?: string;
+      startTime?: string;
+      endTime?: string;
+      slotState?: ScheduleSlot['slotState'];
+    },
+  ): ScheduleSlot {
+    const slot = this.db.schedule.find((s) => s.id === slotId);
+    if (!slot) throw new Error('SLOT_NOT_FOUND');
+    if (!this.canAccessInstitution(actor, slot.institutionId)) {
+      throw new Error('FORBIDDEN_INSTITUTION');
+    }
+
+    const previousRoom = this.db.rooms.find((r) => r.id === slot.roomId);
+    let targetRoom = previousRoom;
+
+    if (patch.roomId && patch.roomId !== slot.roomId) {
+      targetRoom = this.db.rooms.find((r) => r.id === patch.roomId);
+      if (!targetRoom) throw new Error('ROOM_NOT_FOUND');
+      if (!this.canAccessInstitution(actor, targetRoom.institutionId)) {
+        throw new Error('FORBIDDEN_INSTITUTION');
+      }
+      slot.roomId = targetRoom.id;
+      slot.institutionId = targetRoom.institutionId;
+    }
+
+    if (patch.startTime) slot.startTime = patch.startTime;
+    if (patch.endTime) slot.endTime = patch.endTime;
+    if (patch.slotState) slot.slotState = patch.slotState;
+
+    const teacher = this.findUserById(slot.teacherId);
+    this.addAudit({
+      institutionId: slot.institutionId,
+      action: 'schedule_change',
+      actorId: actor.id,
+      targetUserId: slot.teacherId,
+      roomId: slot.roomId,
+      keyId: null,
+      summary:
+        previousRoom && targetRoom && previousRoom.id !== targetRoom.id
+          ? `Перенос занятия: каб. ${previousRoom.number} → каб. ${targetRoom.number}`
+          : `Обновлён слот расписания (${slot.startTime}–${slot.endTime})`,
+      details: `${slot.subject} · группа ${slot.groupName}${teacher ? ` · ${teacher.fullName}` : ''}`,
+    });
+
+    this.persist();
+    return slot;
+  }
+
   deleteScheduleSlot(actor: StoredUserRecord, slotId: string): void {
     const idx = this.db.schedule.findIndex((s) => s.id === slotId);
     if (idx === -1) throw new Error('SLOT_NOT_FOUND');
@@ -756,6 +874,9 @@ export class RoomFlowStore {
       createdAt: new Date().toISOString(),
     };
     this.db.notifications.unshift(notification);
+    if (this.notificationListener) {
+      this.notificationListener(notification, target);
+    }
 
     this.addAudit({
       institutionId: payload.institutionId,

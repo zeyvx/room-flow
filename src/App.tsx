@@ -33,11 +33,29 @@ import type {
   KeyAsset,
   Room,
   RoomType,
+  TelegramBotStatus,
   UserProfile,
   UserRole,
   WorkspaceSnapshot,
 } from './types/roomflow.ts';
 import { ROLE_LABELS, getInitials } from './utils/formatters.ts';
+
+function getTelegramInitData(): string {
+  if (typeof window === 'undefined') return '';
+  return (
+    (
+      window as unknown as {
+        Telegram?: { WebApp?: { initData?: string } };
+      }
+    )?.Telegram?.WebApp?.initData || ''
+  );
+}
+
+function isMiniAppSurfaceRequested(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('surface') === 'miniapp' || Boolean(getTelegramInitData());
+}
 
 type AdminSection =
   | 'overview'
@@ -53,8 +71,20 @@ type AppSurface = 'admin' | 'miniapp';
 export default function App() {
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
   const [demoProfiles, setDemoProfiles] = useState<UserProfile[]>([]);
+  const [telegramStatus, setTelegramStatus] = useState<TelegramBotStatus | null>(null);
   const [selectedInstitutionId, setSelectedInstitutionId] = useState<string>('all');
-  const [surface, setSurface] = useState<AppSurface>('admin');
+  const [surface, setSurface] = useState<AppSurface>(() =>
+    isMiniAppSurfaceRequested() ? 'miniapp' : 'admin',
+  );
+  const [isStandaloneTelegram, setIsStandaloneTelegram] = useState<boolean>(() =>
+    Boolean(getTelegramInitData()),
+  );
+  const [needsTelegramBind, setNeedsTelegramBind] = useState(false);
+  const [bindEmail, setBindEmail] = useState('');
+  const [bindPassword, setBindPassword] = useState('');
+  const [bindError, setBindError] = useState<string | null>(null);
+  const [bindBusy, setBindBusy] = useState(false);
+
   const [section, setSection] = useState<AdminSection>('overview');
   const [loading, setLoading] = useState(true);
   const [fatalError, setFatalError] = useState<string | null>(null);
@@ -86,17 +116,36 @@ export default function App() {
     let active = true;
     async function init() {
       try {
-        const session = await roomFlowApi.bootstrapSession();
-        const [ws, profiles] = await Promise.all([
+        const tgInitData = getTelegramInitData();
+        let session;
+        if (tgInitData) {
+          setIsStandaloneTelegram(true);
+          setSurface('miniapp');
+          try {
+            session = await roomFlowApi.loginWithTelegramWebApp(tgInitData);
+          } catch (err) {
+            if (!active) return;
+            setNeedsTelegramBind(true);
+            setBindError(err instanceof Error ? err.message : null);
+            setLoading(false);
+            return;
+          }
+        } else {
+          session = await roomFlowApi.bootstrapSession();
+        }
+
+        const [ws, profiles, tgStatus] = await Promise.all([
           roomFlowApi.getWorkspace(
             session.user.role === 'super_admin' ? 'all' : session.user.institutionIds[0],
           ),
           session.demoSwitchEnabled ? roomFlowApi.listDemoProfiles() : Promise.resolve([]),
+          roomFlowApi.getTelegramStatus().catch(() => null),
         ]);
         if (!active) return;
         setSnapshot(ws);
         setSelectedInstitutionId(ws.selectedInstitutionId);
         setDemoProfiles(profiles);
+        setTelegramStatus(tgStatus);
       } catch (err) {
         if (!active) return;
         setFatalError(
@@ -115,10 +164,12 @@ export default function App() {
   const refresh = useCallback(
     async (instId?: string) => {
       const ws = await loadWorkspace(instId ?? selectedInstitutionId);
-      if (ws.demoSwitchEnabled) {
-        const profiles = await roomFlowApi.listDemoProfiles();
-        setDemoProfiles(profiles);
-      }
+      const [profiles, tgStatus] = await Promise.all([
+        ws.demoSwitchEnabled ? roomFlowApi.listDemoProfiles() : Promise.resolve([]),
+        roomFlowApi.getTelegramStatus().catch(() => null),
+      ]);
+      if (ws.demoSwitchEnabled) setDemoProfiles(profiles);
+      if (tgStatus) setTelegramStatus(tgStatus);
     },
     [loadWorkspace, selectedInstitutionId],
   );
@@ -219,6 +270,17 @@ export default function App() {
     await roomFlowApi.createScheduleSlot(payload);
     await refresh();
     notifyBanner('Занятие добавлено в расписание');
+  };
+
+  const handleMoveScheduleSlot = async (slotId: string, targetRoomId: string) => {
+    await roomFlowApi.updateScheduleSlot(slotId, { roomId: targetRoomId });
+    await refresh();
+    const targetRoom = snapshot?.rooms.find((r) => r.id === targetRoomId);
+    notifyBanner(
+      targetRoom
+        ? `Занятие перенесено в ауд. ${targetRoom.number}`
+        : 'Занятие перенесено в другую аудиторию',
+    );
   };
 
   const handleDeleteScheduleSlot = async (slotId: string) => {
@@ -332,6 +394,44 @@ export default function App() {
     notifyBanner('База данных очищена — можно начинать тестирование с нуля');
   };
 
+  const handleConfigureTelegramBot = async (token: string) => {
+    const status = await roomFlowApi.configureTelegramBot(token);
+    setTelegramStatus(status);
+    notifyBanner(`Telegram-бот ${status.botUsername || ''} успешно подключён`);
+  };
+
+  const handleDisconnectTelegramBot = async () => {
+    const status = await roomFlowApi.disconnectTelegramBot();
+    setTelegramStatus(status);
+    notifyBanner('Telegram-бот отключён');
+  };
+
+  const handleTelegramBindSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBindBusy(true);
+    setBindError(null);
+    try {
+      const tgInitData = getTelegramInitData();
+      const session = await roomFlowApi.login(bindEmail, bindPassword, tgInitData);
+      const [ws, profiles, tgStatus] = await Promise.all([
+        roomFlowApi.getWorkspace(
+          session.user.role === 'super_admin' ? 'all' : session.user.institutionIds[0],
+        ),
+        session.demoSwitchEnabled ? roomFlowApi.listDemoProfiles() : Promise.resolve([]),
+        roomFlowApi.getTelegramStatus().catch(() => null),
+      ]);
+      setSnapshot(ws);
+      setSelectedInstitutionId(ws.selectedInstitutionId);
+      setDemoProfiles(profiles);
+      setTelegramStatus(tgStatus);
+      setNeedsTelegramBind(false);
+    } catch (err) {
+      setBindError(err instanceof Error ? err.message : 'Не удалось выполнить вход');
+    } finally {
+      setBindBusy(false);
+    }
+  };
+
   const selectedRoom = useMemo(() => {
     if (!snapshot || !selectedRoomId) return null;
     return snapshot.rooms.find((r) => r.id === selectedRoomId) || null;
@@ -356,6 +456,51 @@ export default function App() {
           </div>
           <div className="h-2.5 w-full rounded bg-[#E2DFD7]" />
           <div className="h-2.5 w-2/3 rounded bg-[#E2DFD7]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (needsTelegramBind) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#EAE7E1] p-4">
+        <div className="w-full max-w-sm rounded-xl border border-[#D5D0C7] bg-[#F7F6F2] p-6 shadow-sm">
+          <div className="font-display text-base font-bold text-[#1C2026]">
+            Привязка профиля RoomFlow
+          </div>
+          <p className="mt-1.5 text-xs leading-relaxed text-[#5C626B]">
+            Войдите по служебному email и паролю — ваш аккаунт Telegram привяжется автоматически для дальнейшего входа без пароля.
+          </p>
+          <form onSubmit={handleTelegramBindSubmit} className="mt-4 space-y-3">
+            <input
+              type="email"
+              value={bindEmail}
+              onChange={(e) => setBindEmail(e.target.value)}
+              placeholder="admin@roomflow.edu"
+              className="min-h-[42px] w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 text-sm text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+              required
+            />
+            <input
+              type="password"
+              value={bindPassword}
+              onChange={(e) => setBindPassword(e.target.value)}
+              placeholder="Пароль"
+              className="min-h-[42px] w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 text-sm text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+              required
+            />
+            {bindError && (
+              <div className="rounded-md border border-[#A82828]/40 bg-[#F9EAEA] px-3 py-2 text-xs font-semibold text-[#A82828]">
+                {bindError}
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={bindBusy}
+              className="min-h-[44px] w-full rounded-md bg-[#1F487E] text-sm font-semibold text-white hover:bg-[#193B68] disabled:opacity-50"
+            >
+              {bindBusy ? 'Вход и привязка…' : 'Войти и привязать Telegram'}
+            </button>
+          </form>
         </div>
       </div>
     );
@@ -491,6 +636,28 @@ export default function App() {
 
     return null;
   };
+
+  if (isStandaloneTelegram && surface === 'miniapp') {
+    return (
+      <TelegramMiniAppView
+        institutions={institutions}
+        selectedInstitutionId={selectedInstitutionId}
+        onSelectInstitution={handleSelectInstitution}
+        rooms={rooms}
+        keys={keys}
+        users={users}
+        schedule={schedule}
+        notifications={notifications}
+        currentUser={currentUser}
+        onIssueKey={handleIssueKey}
+        onTransferKey={handleTransferKey}
+        onReturnKey={handleReturnKey}
+        onCreateDefect={handleCreateDefect}
+        onSwitchToRoleModal={() => setShowAuthModal(true)}
+        standaloneTelegram={true}
+      />
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-[#EAE7E1] text-[#1C2026]">
@@ -716,6 +883,7 @@ export default function App() {
                 schedule={schedule}
                 currentUser={currentUser}
                 onCreateSlot={handleCreateScheduleSlot}
+                onMoveSlot={handleMoveScheduleSlot}
                 onDeleteSlot={handleDeleteScheduleSlot}
                 onOpenKeyAction={(mode, keyAsset) => setKeyModalState({ mode, keyAsset })}
                 onSendReminder={handleSendQuickReminder}
@@ -772,6 +940,10 @@ export default function App() {
                 onDeleteUser={handleDeleteUser}
                 onUpdateUserRole={handleUpdateUserRole}
                 onResetEmpty={handleResetEmpty}
+                telegramStatus={telegramStatus}
+                onConfigureTelegramBot={handleConfigureTelegramBot}
+                onDisconnectTelegramBot={handleDisconnectTelegramBot}
+                onOpenMiniAppSurface={() => setSurface('miniapp')}
               />
             )}
           </>
