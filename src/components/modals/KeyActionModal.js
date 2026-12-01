@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ArrowUUpLeft, ArrowsLeftRight, Key, X } from '@phosphor-icons/react';
+import { html, useState } from '/vendor/react-runtime.js';
+import { ArrowUUpLeft, ArrowsLeftRight, Key, X } from '../Icons.js';
 import { ROLE_LABELS } from '../../utils/formatters.js';
 
 export function KeyActionModal({
@@ -68,7 +68,7 @@ export function KeyActionModal({
         ? `Передача ключа ${keyAsset.code}`
         : `Приём ключа ${keyAsset.code} на вахту`;
 
-  return (
+  return html`
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
@@ -79,101 +79,110 @@ export function KeyActionModal({
         <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]">
-              {mode === 'issue' && <Key weight="duotone" className="h-4 w-4 shrink-0" />}
-              {mode === 'transfer' && (
-                <ArrowsLeftRight weight="duotone" className="h-4 w-4 shrink-0" />
-              )}
-              {mode === 'return' && <ArrowUUpLeft weight="duotone" className="h-4 w-4 shrink-0" />}
+              ${mode === 'issue' && html`<${Key} weight="duotone" className="h-4 w-4 shrink-0" />`}
+              ${mode === 'transfer' &&
+              html`<${ArrowsLeftRight} weight="duotone" className="h-4 w-4 shrink-0" />`}
+              ${mode === 'return' &&
+              html`<${ArrowUUpLeft} weight="duotone" className="h-4 w-4 shrink-0" />`}
             </div>
             <h2
               id="key-modal-title"
               className="font-display text-base font-bold text-[#0F172A]"
             >
-              {title}
+              ${title}
             </h2>
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick=${onClose}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
             aria-label="Закрыть"
           >
-            <X weight="regular" className="h-4 w-4 shrink-0" />
+            <${X} weight="regular" className="h-4 w-4 shrink-0" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5 p-5 sm:p-6">
+        <form onSubmit=${handleSubmit} className="space-y-5 p-5 sm:p-6">
           <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm">
             <div className="font-display font-bold text-[#0F172A]">
-              {room ? `Аудитория ${room.number} — ${room.name}` : keyAsset.label}
+              ${room ? `Аудитория ${room.number} — ${room.name}` : keyAsset.label}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
-              <span className="font-mono font-semibold text-[#1D4ED8]">{keyAsset.code}</span>
+              <span className="font-mono font-semibold text-[#1D4ED8]">${keyAsset.code}</span>
               <span aria-hidden="true">·</span>
-              <span>{keyAsset.label}</span>
-              {currentHolder && (
+              <span>${keyAsset.label}</span>
+              ${currentHolder &&
+              html`
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>Держатель: {currentHolder.fullName}</span>
+                  <span>Держатель: ${currentHolder.fullName}</span>
                 </>
-              )}
+              `}
             </div>
           </div>
 
-          {mode !== 'return' && (
+          ${mode !== 'return' &&
+          html`
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#64748B]">
-                {mode === 'issue' ? 'Получатель ключа' : 'Передаётся сотруднику'}
+                ${mode === 'issue' ? 'Получатель ключа' : 'Передаётся сотруднику'}
               </label>
-              {currentUser.role === 'teacher' && mode === 'issue' ? (
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-sm font-semibold text-[#0F172A]">
-                  {currentUser.fullName} ({currentUser.telegramHandle})
-                </div>
-              ) : (
-                <select
-                  value={selectedUserId}
-                  onChange={(e) => setSelectedUserId(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
-                  required
-                >
-                  {eligibleRecipients.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.fullName} — {ROLE_LABELS[u.role]} ({u.telegramHandle})
-                    </option>
-                  ))}
-                </select>
-              )}
+              ${currentUser.role === 'teacher' && mode === 'issue'
+                ? html`
+                    <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-sm font-semibold text-[#0F172A]">
+                      ${currentUser.fullName} (${currentUser.telegramHandle})
+                    </div>
+                  `
+                : html`
+                    <select
+                      value=${selectedUserId}
+                      onChange=${(e) => setSelectedUserId(e.target.value)}
+                      className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                      required
+                    >
+                      ${eligibleRecipients.map(
+                        (u) => html`
+                          <option key=${u.id} value=${u.id}>
+                            ${u.fullName} — ${ROLE_LABELS[u.role]} (${u.telegramHandle})
+                          </option>
+                        `,
+                      )}
+                    </select>
+                  `}
             </div>
-          )}
+          `}
 
-          {mode === 'issue' && (
+          ${mode === 'issue' &&
+          html`
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#64748B]">
                 Регламентный срок возврата
               </label>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {[
+                ${[
                   { label: '45 мин', val: 45 },
                   { label: '1.5 часа', val: 90 },
                   { label: '3 часа', val: 180 },
                   { label: 'До конца дня', val: 360 },
-                ].map((opt) => (
-                  <button
-                    key={opt.val}
-                    type="button"
-                    onClick={() => setExpectedMinutes(opt.val)}
-                    className={`min-h-[42px] rounded-xl border px-2 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                      expectedMinutes === opt.val
-                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
-                        : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] hover:border-[#CBD5E1]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+                ].map(
+                  (opt) => html`
+                    <button
+                      key=${opt.val}
+                      type="button"
+                      onClick=${() => setExpectedMinutes(opt.val)}
+                      className=${`min-h-[42px] rounded-xl border px-2 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                        expectedMinutes === opt.val
+                          ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
+                          : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] hover:border-[#CBD5E1]'
+                      }`}
+                    >
+                      ${opt.label}
+                    </button>
+                  `,
+                )}
               </div>
             </div>
-          )}
+          `}
 
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[#64748B]">
@@ -181,43 +190,42 @@ export function KeyActionModal({
             </label>
             <input
               type="text"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={
-                mode === 'issue'
-                  ? 'Например: проведение занятия в гр. ИТ-204'
-                  : mode === 'transfer'
-                    ? 'Например: передано на перерыве для следующей пары'
-                    : 'Например: замечаний нет, комплект полный'
-              }
+              value=${note}
+              onChange=${(e) => setNote(e.target.value)}
+              placeholder=${mode === 'issue'
+                ? 'Например: проведение занятия в гр. ИТ-204'
+                : mode === 'transfer'
+                  ? 'Например: передано на перерыве для следующей пары'
+                  : 'Например: замечаний нет, комплект полный'}
               className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
             />
           </div>
 
-          {error && (
+          ${error &&
+          html`
             <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-semibold text-[#B91C1C]">
-              {error}
+              ${error}
             </div>
-          )}
+          `}
 
           <div className="flex flex-col-reverse gap-2.5 border-t border-[#E2E8F0] pt-4 sm:flex-row sm:items-center sm:justify-end">
             <button
               type="button"
-              onClick={onClose}
+              onClick=${onClose}
               className="min-h-[44px] rounded-xl border border-[#E2E8F0] bg-white px-4 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC] whitespace-nowrap"
             >
               Отмена
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className={`min-h-[44px] rounded-xl px-5 py-2 text-sm font-semibold text-white transition-colors disabled:opacity-50 whitespace-nowrap ${
+              disabled=${submitting}
+              className=${`min-h-[44px] rounded-xl px-5 py-2 text-sm font-semibold text-white transition-colors disabled:opacity-50 whitespace-nowrap ${
                 mode === 'return'
                   ? 'bg-[#059669] hover:bg-[#047857]'
                   : 'bg-[#1D4ED8] hover:bg-[#1E40AF]'
               }`}
             >
-              {submitting
+              ${submitting
                 ? 'Выполнение...'
                 : mode === 'issue'
                   ? 'Подтвердить выдачу'
@@ -229,5 +237,5 @@ export function KeyActionModal({
         </form>
       </div>
     </div>
-  );
+  `;
 }

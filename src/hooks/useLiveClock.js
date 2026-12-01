@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from '/vendor/react-runtime.js';
 
 export function useLiveClock(intervalMs = 1000) {
   const [now, setNow] = useState(() => Date.now());

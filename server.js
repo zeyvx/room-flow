@@ -1,10 +1,34 @@
-import 'dotenv/config';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
-import express from 'express';
+import { URL } from 'node:url';
 import { roomFlowStore, toPublicUser, verifyPassword } from './src/server/store.js';
+
+function loadEnvFile(envPath) {
+  if (!fs.existsSync(envPath)) return;
+  const content = fs.readFileSync(envPath, 'utf8');
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eqIndex = line.indexOf('=');
+    if (eqIndex <= 0) continue;
+    const key = line.slice(0, eqIndex).trim();
+    if (!key || process.env[key] !== undefined) continue;
+    let value = line.slice(eqIndex + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    process.env[key] = value;
+  }
+}
+
+const ROOT_DIR = process.cwd();
+loadEnvFile(path.join(ROOT_DIR, '.env'));
 
 const PORT = Number(process.env.PORT) || 3000;
 const BOT_PORT = Number(process.env.BOT_PORT) || 8787;
@@ -12,6 +36,27 @@ const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toSt
 const BOT_INTERNAL_SECRET =
   process.env.BOT_INTERNAL_SECRET || crypto.randomBytes(32).toString('hex');
 const DEMO_SWITCH_ENABLED = process.env.DISABLE_DEMO_SWITCH !== 'true';
+const MAX_JSON_BODY_BYTES = 6 * 1024 * 1024;
+
+const PUBLIC_DIR = path.resolve(ROOT_DIR, 'public');
+const PUBLIC_VENDOR_DIR = path.resolve(PUBLIC_DIR, 'vendor');
+const SRC_DIR = path.resolve(ROOT_DIR, 'src');
+const SRC_SERVER_DIR = path.resolve(SRC_DIR, 'server');
+const INDEX_HTML_PATH = path.resolve(ROOT_DIR, 'index.html');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+};
 
 let pythonBotProcess = null;
 let serverShuttingDown = false;
@@ -19,7 +64,7 @@ let serverShuttingDown = false;
 function startPythonBotProcess() {
   if (serverShuttingDown || pythonBotProcess) return;
   const child = spawn('python3', ['-u', '-m', 'bot.main'], {
-    cwd: process.cwd(),
+    cwd: ROOT_DIR,
     env: {
       ...process.env,
       PORT: String(PORT),
@@ -27,7 +72,7 @@ function startPythonBotProcess() {
       EXPRESS_INTERNAL_URL: `http://127.0.0.1:${PORT}`,
       BOT_INTERNAL_SECRET,
       PYTHONUNBUFFERED: '1',
-      PYTHONPATH: process.cwd(),
+      PYTHONPATH: ROOT_DIR,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -95,15 +140,123 @@ async function callPythonBot(endpoint, method = 'GET', body) {
   throw new Error('Python bot service unavailable');
 }
 
-function requireInternalBotSecret(req, res, next) {
-  const provided = req.header('x-internal-secret') || '';
+function getHeader(req, name) {
+  const value = req.headers[name.toLowerCase()];
+  if (Array.isArray(value)) return value[0] || '';
+  return typeof value === 'string' ? value : '';
+}
+
+function getOriginHint(req) {
+  const host = getHeader(req, 'x-forwarded-host') || getHeader(req, 'host');
+  if (!host) return undefined;
+  const protoHeader = getHeader(req, 'x-forwarded-proto');
+  const proto = protoHeader ? protoHeader.split(',')[0].trim() : 'https';
+  return `${proto}://${host}`;
+}
+
+function sendJson(res, statusCode, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(body);
+}
+
+function sendText(res, statusCode, text, headers = {}) {
+  res.writeHead(statusCode, {
+    'Content-Length': Buffer.byteLength(text, 'utf8'),
+    'X-Content-Type-Options': 'nosniff',
+    ...headers,
+  });
+  res.end(text, 'utf8');
+}
+
+function serveStaticFile(req, res, filePath, explicitContentType) {
+  const ext = path.extname(filePath).toLowerCase();
+  const contentType = explicitContentType || MIME_TYPES[ext] || 'application/octet-stream';
+  let stat;
+  try {
+    stat = fs.statSync(filePath);
+  } catch {
+    return false;
+  }
+  if (!stat.isFile()) return false;
+
+  res.writeHead(200, {
+    'Content-Type': contentType,
+    'Content-Length': stat.size,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300',
+  });
+
+  if (req.method === 'HEAD') {
+    res.end();
+    return true;
+  }
+
+  const stream = fs.createReadStream(filePath);
+  stream.on('error', () => {
+    if (!res.headersSent) {
+      res.writeHead(500);
+    }
+    res.end();
+  });
+  stream.pipe(res);
+  return true;
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let totalBytes = 0;
+    let settled = false;
+
+    req.on('data', (chunk) => {
+      if (settled) return;
+      totalBytes += chunk.length;
+      if (totalBytes > MAX_JSON_BODY_BYTES) {
+        settled = true;
+        reject(new Error('BODY_TOO_LARGE'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on('end', () => {
+      if (settled) return;
+      settled = true;
+      const raw = Buffer.concat(chunks).toString('utf8').trim();
+      if (!raw) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new Error('INVALID_JSON'));
+      }
+    });
+
+    req.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
+  });
+}
+
+function verifyInternalBotSecret(req, res) {
+  const provided = getHeader(req, 'x-internal-secret');
   const providedBuf = Buffer.from(provided, 'utf8');
   const expectedBuf = Buffer.from(BOT_INTERNAL_SECRET, 'utf8');
   if (providedBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(providedBuf, expectedBuf)) {
-    res.status(403).json({ error: 'Forbidden' });
-    return;
+    sendJson(res, 403, { error: 'Forbidden' });
+    return false;
   }
-  next();
+  return true;
 }
 
 function signSessionToken(userId) {
@@ -144,35 +297,32 @@ function verifySessionToken(token) {
   }
 }
 
-function requireAuth(req, res, next) {
-  const header = req.headers.authorization;
+function authenticateRequest(req, res) {
+  const header = getHeader(req, 'authorization');
   if (!header || !header.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Требуется авторизация' });
-    return;
+    sendJson(res, 401, { error: 'Требуется авторизация' });
+    return null;
   }
   const token = header.slice('Bearer '.length).trim();
   const payload = verifySessionToken(token);
   if (!payload) {
-    res.status(401).json({ error: 'Сессия недействительна или истекла' });
-    return;
+    sendJson(res, 401, { error: 'Сессия недействительна или истекла' });
+    return null;
   }
   const user = roomFlowStore.findUserById(payload.userId);
   if (!user) {
-    res.status(401).json({ error: 'Пользователь не найден или отключён' });
-    return;
+    sendJson(res, 401, { error: 'Пользователь не найден или отключён' });
+    return null;
   }
-  req.authUser = user;
-  next();
+  return user;
 }
 
-function requireRoles(roles) {
-  return (req, res, next) => {
-    if (!req.authUser || !roles.includes(req.authUser.role)) {
-      res.status(403).json({ error: 'Недостаточно прав для выполнения операции' });
-      return;
-    }
-    next();
-  };
+function hasRole(user, roles, res) {
+  if (!user || !roles.includes(user.role)) {
+    sendJson(res, 403, { error: 'Недостаточно прав для выполнения операции' });
+    return false;
+  }
+  return true;
 }
 
 function saveValidatedPhoto(photoDataUrl) {
@@ -245,69 +395,85 @@ function mapStoreError(err) {
   }
 }
 
-async function startServer() {
-  const app = express();
-  app.use(express.json({ limit: '6mb' }));
+async function handleApiRequest(req, res, parsedUrl) {
+  const method = (req.method || 'GET').toUpperCase();
+  const pathname = parsedUrl.pathname;
+
+  let body = {};
+  if (method === 'POST' || method === 'PATCH' || method === 'PUT' || method === 'DELETE') {
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      if (err instanceof Error && err.message === 'BODY_TOO_LARGE') {
+        sendJson(res, 413, { error: 'Превышен максимальный размер запроса (6 МБ)' });
+        return;
+      }
+      sendJson(res, 400, { error: 'Некорректный JSON в теле запроса' });
+      return;
+    }
+  }
 
   // Auth endpoints
-  app.post('/api/auth/bootstrap-session', (_req, res) => {
+  if (method === 'POST' && pathname === '/api/auth/bootstrap-session') {
     if (!DEMO_SWITCH_ENABLED) {
-      res.status(403).json({ error: 'Автоматическая демо-сессия отключена' });
+      sendJson(res, 403, { error: 'Автоматическая демо-сессия отключена' });
       return;
     }
-    const defaultUser =
-      roomFlowStore.findUserById('usr-super') || roomFlowStore.getUsersRaw()[0];
+    const defaultUser = roomFlowStore.findUserById('usr-super') || roomFlowStore.getUsersRaw()[0];
     if (!defaultUser) {
-      res.status(500).json({ error: 'Пользователи не инициализированы' });
+      sendJson(res, 500, { error: 'Пользователи не инициализированы' });
       return;
     }
-    res.json({
+    sendJson(res, 200, {
       token: signSessionToken(defaultUser.id),
       user: toPublicUser(defaultUser),
       demoSwitchEnabled: DEMO_SWITCH_ENABLED,
     });
-  });
+    return;
+  }
 
-  app.get('/api/auth/profiles', (_req, res) => {
+  if (method === 'GET' && pathname === '/api/auth/profiles') {
     if (!DEMO_SWITCH_ENABLED) {
-      res.status(403).json({ error: 'Список профилей отключён' });
+      sendJson(res, 403, { error: 'Список профилей отключён' });
       return;
     }
-    res.json({
+    sendJson(res, 200, {
       profiles: roomFlowStore.getUsersRaw().map(toPublicUser),
     });
-  });
+    return;
+  }
 
-  app.post('/api/auth/switch-profile', (req, res) => {
+  if (method === 'POST' && pathname === '/api/auth/switch-profile') {
     if (!DEMO_SWITCH_ENABLED) {
-      res.status(403).json({ error: 'Переключение профилей отключено в конфигурации' });
+      sendJson(res, 403, { error: 'Переключение профилей отключено в конфигурации' });
       return;
     }
-    const userId = typeof req.body?.userId === 'string' ? req.body.userId : '';
+    const userId = typeof body?.userId === 'string' ? body.userId : '';
     const user = roomFlowStore.findUserById(userId);
     if (!user) {
-      res.status(404).json({ error: 'Профиль пользователя не найден' });
+      sendJson(res, 404, { error: 'Профиль пользователя не найден' });
       return;
     }
-    res.json({
+    sendJson(res, 200, {
       token: signSessionToken(user.id),
       user: toPublicUser(user),
       demoSwitchEnabled: DEMO_SWITCH_ENABLED,
     });
-  });
+    return;
+  }
 
-  app.post('/api/auth/login', async (req, res) => {
-    const email = typeof req.body?.email === 'string' ? req.body.email : '';
-    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (method === 'POST' && pathname === '/api/auth/login') {
+    const email = typeof body?.email === 'string' ? body.email : '';
+    const password = typeof body?.password === 'string' ? body.password : '';
     const telegramInitData =
-      typeof req.body?.telegramInitData === 'string' ? req.body.telegramInitData : '';
+      typeof body?.telegramInitData === 'string' ? body.telegramInitData : '';
     if (!email || !password) {
-      res.status(400).json({ error: 'Укажите email и пароль' });
+      sendJson(res, 400, { error: 'Укажите email и пароль' });
       return;
     }
     const user = roomFlowStore.findUserByEmail(email);
     if (!user || !verifyPassword(password, user.passwordHash)) {
-      res.status(401).json({ error: 'Неверный email или пароль' });
+      sendJson(res, 401, { error: 'Неверный email или пароль' });
       return;
     }
 
@@ -329,17 +495,18 @@ async function startServer() {
       }
     }
 
-    res.json({
+    sendJson(res, 200, {
       token: signSessionToken(user.id),
       user: publicUser,
       demoSwitchEnabled: DEMO_SWITCH_ENABLED,
     });
-  });
+    return;
+  }
 
-  app.post('/api/auth/telegram-webapp', async (req, res) => {
-    const initData = typeof req.body?.initData === 'string' ? req.body.initData : '';
+  if (method === 'POST' && pathname === '/api/auth/telegram-webapp') {
+    const initData = typeof body?.initData === 'string' ? body.initData : '';
     if (!initData) {
-      res.status(400).json({ error: 'Отсутствуют данные Telegram WebApp' });
+      sendJson(res, 400, { error: 'Отсутствуют данные Telegram WebApp' });
       return;
     }
     let tgUser = null;
@@ -353,318 +520,334 @@ async function startServer() {
     }
 
     if (!tgUser) {
-      res.status(401).json({
+      sendJson(res, 401, {
         error: 'Не удалось проверить подпись Telegram Mini App. Убедитесь, что бот подключён.',
       });
       return;
     }
     const user = roomFlowStore.findOrLinkTelegramUser(tgUser.id, tgUser.username);
     if (!user) {
-      res.status(404).json({
+      sendJson(res, 404, {
         error: 'Профиль Telegram не привязан к учётной записи сотрудника',
         needsBinding: true,
         telegramUsername: tgUser.username ? `@${tgUser.username}` : null,
       });
       return;
     }
-    res.json({
+    sendJson(res, 200, {
       token: signSessionToken(user.id),
       user: toPublicUser(user),
       demoSwitchEnabled: DEMO_SWITCH_ENABLED,
     });
-  });
+    return;
+  }
 
-  // Safe image serving for uploaded defect photos
-  app.get('/api/uploads/:filename', (req, res) => {
-    const filename = req.params.filename;
+  // Safe uploaded image serving
+  if ((method === 'GET' || method === 'HEAD') && pathname.startsWith('/api/uploads/')) {
+    const filename = pathname.slice('/api/uploads/'.length);
     if (!/^[a-f0-9-]+\.(jpg|png|webp)$/.test(filename)) {
-      res.status(400).json({ error: 'Некорректное имя файла' });
+      sendJson(res, 400, { error: 'Некорректное имя файла' });
       return;
     }
     const uploadsDir = roomFlowStore.getUploadsDir();
     const targetPath = path.resolve(uploadsDir, filename);
-    if (!targetPath.startsWith(uploadsDir + path.sep) || !fs.existsSync(targetPath)) {
-      res.status(404).json({ error: 'Изображение не найдено' });
+    if (!targetPath.startsWith(uploadsDir + path.sep) || !serveStaticFile(req, res, targetPath)) {
+      sendJson(res, 404, { error: 'Изображение не найдено' });
       return;
     }
-    res.sendFile(targetPath);
-  });
+    return;
+  }
 
-  // Workspace snapshot
-  app.get('/api/workspace', requireAuth, (req, res) => {
-    const instParam =
-      typeof req.query.institutionId === 'string' ? req.query.institutionId : undefined;
-    const snapshot = roomFlowStore.getWorkspaceForUser(req.authUser, instParam);
-    res.json({
+  // Internal bridge for Python Telegram Bot process
+  if (method === 'POST' && pathname === '/api/internal/telegram/resolve-user') {
+    if (!verifyInternalBotSecret(req, res)) return;
+    const chatId = typeof body?.chatId === 'number' ? body.chatId : NaN;
+    const username = typeof body?.username === 'string' ? body.username : undefined;
+    if (!Number.isFinite(chatId)) {
+      sendJson(res, 400, { error: 'Invalid chatId' });
+      return;
+    }
+    const user = roomFlowStore.findOrLinkTelegramUser(chatId, username);
+    sendJson(res, 200, { user: user ? toPublicUser(user) : null });
+    return;
+  }
+
+  if (method === 'POST' && pathname === '/api/internal/telegram/summary') {
+    if (!verifyInternalBotSecret(req, res)) return;
+    const userId = typeof body?.userId === 'string' ? body.userId : '';
+    const user = roomFlowStore.findUserById(userId);
+    if (!user) {
+      sendJson(res, 404, { error: 'User not found' });
+      return;
+    }
+    sendJson(res, 200, roomFlowStore.getBotSummaryForUser(user));
+    return;
+  }
+
+  // Telegram webhook (authenticated by X-Telegram-Bot-Api-Secret-Token inside Python bot)
+  if (method === 'POST' && pathname === '/api/telegram/webhook') {
+    const secretHeader = getHeader(req, 'x-telegram-bot-api-secret-token');
+    try {
+      const result = await callPythonBot('/webhook-update', 'POST', {
+        secretHeader,
+        update: body,
+        originHint: getOriginHint(req) || '',
+      });
+      if (result.status === 403) {
+        sendJson(res, 403, { error: 'Invalid webhook secret' });
+        return;
+      }
+    } catch {
+      // Acknowledge update so Telegram doesn't retry endlessly
+    }
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  // Authenticated routes below
+  const authUser = authenticateRequest(req, res);
+  if (!authUser) return;
+
+  if (method === 'GET' && pathname === '/api/workspace') {
+    const instParam = parsedUrl.searchParams.get('institutionId') || undefined;
+    const snapshot = roomFlowStore.getWorkspaceForUser(authUser, instParam);
+    sendJson(res, 200, {
       ...snapshot,
       demoSwitchEnabled: DEMO_SWITCH_ENABLED,
     });
-  });
+    return;
+  }
 
   // Key lifecycle routes
-  app.post(
-    '/api/keys/:keyId/issue',
-    requireAuth,
-    requireRoles(['super_admin', 'admin', 'teacher']),
-    (req, res) => {
+  let match = pathname.match(/^\/api\/keys\/([^/]+)\/(issue|transfer|return|flag-overdue)$/);
+  if (method === 'POST' && match) {
+    const keyId = decodeURIComponent(match[1]);
+    const action = match[2];
+
+    if (action === 'issue') {
+      if (!hasRole(authUser, ['super_admin', 'admin', 'teacher'], res)) return;
       try {
-        const holderId =
-          typeof req.body?.holderId === 'string' ? req.body.holderId : req.authUser.id;
-        const expectedMinutes = Number(req.body?.expectedMinutes) || 90;
-        const note = typeof req.body?.note === 'string' ? req.body.note : undefined;
-        const key = roomFlowStore.issueKey(
-          req.authUser,
-          String(req.params.keyId),
-          holderId,
-          expectedMinutes,
-          note,
-        );
-        res.json({ key });
+        const holderId = typeof body?.holderId === 'string' ? body.holderId : authUser.id;
+        const expectedMinutes = Number(body?.expectedMinutes) || 90;
+        const note = typeof body?.note === 'string' ? body.note : undefined;
+        const key = roomFlowStore.issueKey(authUser, keyId, holderId, expectedMinutes, note);
+        sendJson(res, 200, { key });
       } catch (err) {
         const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
+        sendJson(res, mapped.status, { error: mapped.message });
       }
-    },
-  );
+      return;
+    }
 
-  app.post(
-    '/api/keys/:keyId/transfer',
-    requireAuth,
-    requireRoles(['super_admin', 'admin', 'teacher']),
-    (req, res) => {
+    if (action === 'transfer') {
+      if (!hasRole(authUser, ['super_admin', 'admin', 'teacher'], res)) return;
       try {
-        const toUserId = typeof req.body?.toUserId === 'string' ? req.body.toUserId : '';
+        const toUserId = typeof body?.toUserId === 'string' ? body.toUserId : '';
         if (!toUserId) {
-          res.status(400).json({ error: 'Укажите принимающего преподавателя' });
+          sendJson(res, 400, { error: 'Укажите принимающего преподавателя' });
           return;
         }
-        const note = typeof req.body?.note === 'string' ? req.body.note : undefined;
-        const key = roomFlowStore.transferKey(
-          req.authUser,
-          String(req.params.keyId),
-          toUserId,
-          note,
-        );
-        res.json({ key });
+        const note = typeof body?.note === 'string' ? body.note : undefined;
+        const key = roomFlowStore.transferKey(authUser, keyId, toUserId, note);
+        sendJson(res, 200, { key });
       } catch (err) {
         const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
+        sendJson(res, mapped.status, { error: mapped.message });
       }
-    },
-  );
+      return;
+    }
 
-  app.post(
-    '/api/keys/:keyId/return',
-    requireAuth,
-    requireRoles(['super_admin', 'admin', 'teacher']),
-    (req, res) => {
+    if (action === 'return') {
+      if (!hasRole(authUser, ['super_admin', 'admin', 'teacher'], res)) return;
       try {
-        const note = typeof req.body?.note === 'string' ? req.body.note : undefined;
-        const key = roomFlowStore.returnKey(req.authUser, String(req.params.keyId), note);
-        res.json({ key });
+        const note = typeof body?.note === 'string' ? body.note : undefined;
+        const key = roomFlowStore.returnKey(authUser, keyId, note);
+        sendJson(res, 200, { key });
       } catch (err) {
         const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
+        sendJson(res, mapped.status, { error: mapped.message });
       }
-    },
-  );
+      return;
+    }
 
-  app.post(
-    '/api/keys/:keyId/flag-overdue',
-    requireAuth,
-    requireRoles(['super_admin', 'admin']),
-    (req, res) => {
+    if (action === 'flag-overdue') {
+      if (!hasRole(authUser, ['super_admin', 'admin'], res)) return;
       try {
-        const key = roomFlowStore.flagKeyOverdue(req.authUser, String(req.params.keyId));
-        res.json({ key });
+        const key = roomFlowStore.flagKeyOverdue(authUser, keyId);
+        sendJson(res, 200, { key });
       } catch (err) {
         const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
+        sendJson(res, mapped.status, { error: mapped.message });
       }
-    },
-  );
+      return;
+    }
+  }
 
   // Rooms
-  app.post(
-    '/api/rooms',
-    requireAuth,
-    requireRoles(['super_admin', 'admin']),
-    (req, res) => {
-      try {
-        const institutionId =
-          typeof req.body?.institutionId === 'string' ? req.body.institutionId : '';
-        const number = typeof req.body?.number === 'string' ? req.body.number.trim() : '';
-        const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-        if (!institutionId || !number || !name) {
-          res.status(400).json({ error: 'Заполните учреждение, номер и название кабинета' });
-          return;
-        }
-        const allowedTypes = [
-          'Лекционная',
-          'Компьютерный класс',
-          'Лаборатория',
-          'Учебный класс',
-          'Мастерская',
-        ];
-        const type = allowedTypes.includes(req.body?.type) ? req.body.type : 'Учебный класс';
-        const equipmentSummary = Array.isArray(req.body?.equipmentSummary)
-          ? req.body.equipmentSummary.filter((s) => typeof s === 'string')
-          : [];
-
-        const created = roomFlowStore.createRoom(req.authUser, {
-          institutionId,
-          number,
-          name,
-          building: typeof req.body?.building === 'string' ? req.body.building : '',
-          floor: Number(req.body?.floor) || 1,
-          capacity: Number(req.body?.capacity) || 25,
-          type,
-          responsibleTeacherId:
-            typeof req.body?.responsibleTeacherId === 'string' && req.body.responsibleTeacherId
-              ? req.body.responsibleTeacherId
-              : null,
-          equipmentSummary,
-        });
-        res.status(201).json(created);
-      } catch (err) {
-        const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
+  if (method === 'POST' && pathname === '/api/rooms') {
+    if (!hasRole(authUser, ['super_admin', 'admin'], res)) return;
+    try {
+      const institutionId = typeof body?.institutionId === 'string' ? body.institutionId : '';
+      const number = typeof body?.number === 'string' ? body.number.trim() : '';
+      const name = typeof body?.name === 'string' ? body.name.trim() : '';
+      if (!institutionId || !number || !name) {
+        sendJson(res, 400, { error: 'Заполните учреждение, номер и название кабинета' });
+        return;
       }
-    },
-  );
+      const allowedTypes = [
+        'Лекционная',
+        'Компьютерный класс',
+        'Лаборатория',
+        'Учебный класс',
+        'Мастерская',
+      ];
+      const type = allowedTypes.includes(body?.type) ? body.type : 'Учебный класс';
+      const equipmentSummary = Array.isArray(body?.equipmentSummary)
+        ? body.equipmentSummary.filter((s) => typeof s === 'string')
+        : [];
 
-  app.patch(
-    '/api/rooms/:roomId',
-    requireAuth,
-    requireRoles(['super_admin', 'admin', 'technician']),
-    (req, res) => {
-      try {
-        const status =
-          req.body?.status === 'active' || req.body?.status === 'maintenance'
-            ? req.body.status
-            : undefined;
-        const responsibleTeacherId =
-          req.body?.responsibleTeacherId === null ||
-          typeof req.body?.responsibleTeacherId === 'string'
-            ? req.body.responsibleTeacherId
-            : undefined;
+      const created = roomFlowStore.createRoom(authUser, {
+        institutionId,
+        number,
+        name,
+        building: typeof body?.building === 'string' ? body.building : '',
+        floor: Number(body?.floor) || 1,
+        capacity: Number(body?.capacity) || 25,
+        type,
+        responsibleTeacherId:
+          typeof body?.responsibleTeacherId === 'string' && body.responsibleTeacherId
+            ? body.responsibleTeacherId
+            : null,
+        equipmentSummary,
+      });
+      sendJson(res, 201, created);
+    } catch (err) {
+      const mapped = mapStoreError(err);
+      sendJson(res, mapped.status, { error: mapped.message });
+    }
+    return;
+  }
 
-        const room = roomFlowStore.updateRoom(req.authUser, String(req.params.roomId), {
-          status,
-          responsibleTeacherId,
-        });
-        res.json({ room });
-      } catch (err) {
-        const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
-      }
-    },
-  );
+  match = pathname.match(/^\/api\/rooms\/([^/]+)$/);
+  if (method === 'PATCH' && match) {
+    if (!hasRole(authUser, ['super_admin', 'admin', 'technician'], res)) return;
+    try {
+      const roomId = decodeURIComponent(match[1]);
+      const status =
+        body?.status === 'active' || body?.status === 'maintenance' ? body.status : undefined;
+      const responsibleTeacherId =
+        body?.responsibleTeacherId === null || typeof body?.responsibleTeacherId === 'string'
+          ? body.responsibleTeacherId
+          : undefined;
+
+      const room = roomFlowStore.updateRoom(authUser, roomId, {
+        status,
+        responsibleTeacherId,
+      });
+      sendJson(res, 200, { room });
+    } catch (err) {
+      const mapped = mapStoreError(err);
+      sendJson(res, mapped.status, { error: mapped.message });
+    }
+    return;
+  }
 
   // Schedule
-  app.post(
-    '/api/schedule',
-    requireAuth,
-    requireRoles(['super_admin', 'admin']),
-    (req, res) => {
-      try {
-        const institutionId =
-          typeof req.body?.institutionId === 'string' ? req.body.institutionId : '';
-        const roomId = typeof req.body?.roomId === 'string' ? req.body.roomId : '';
-        const teacherId = typeof req.body?.teacherId === 'string' ? req.body.teacherId : '';
-        const startTime = typeof req.body?.startTime === 'string' ? req.body.startTime : '';
-        const endTime = typeof req.body?.endTime === 'string' ? req.body.endTime : '';
-        const subject = typeof req.body?.subject === 'string' ? req.body.subject.trim() : '';
-        const groupName = typeof req.body?.groupName === 'string' ? req.body.groupName.trim() : '';
+  if (method === 'POST' && pathname === '/api/schedule') {
+    if (!hasRole(authUser, ['super_admin', 'admin'], res)) return;
+    try {
+      const institutionId = typeof body?.institutionId === 'string' ? body.institutionId : '';
+      const roomId = typeof body?.roomId === 'string' ? body.roomId : '';
+      const teacherId = typeof body?.teacherId === 'string' ? body.teacherId : '';
+      const startTime = typeof body?.startTime === 'string' ? body.startTime : '';
+      const endTime = typeof body?.endTime === 'string' ? body.endTime : '';
+      const subject = typeof body?.subject === 'string' ? body.subject.trim() : '';
+      const groupName = typeof body?.groupName === 'string' ? body.groupName.trim() : '';
 
-        if (!institutionId || !roomId || !teacherId || !startTime || !endTime || !subject) {
-          res.status(400).json({ error: 'Заполните обязательные поля расписания' });
-          return;
-        }
-        const slotState =
-          req.body?.slotState === 'completed' ||
-          req.body?.slotState === 'active' ||
-          req.body?.slotState === 'upcoming'
-            ? req.body.slotState
-            : 'upcoming';
-
-        const slot = roomFlowStore.createScheduleSlot(req.authUser, {
-          institutionId,
-          roomId,
-          teacherId,
-          startTime,
-          endTime,
-          subject,
-          groupName: groupName || 'Общая группа',
-          slotState,
-        });
-        res.status(201).json({ slot });
-      } catch (err) {
-        const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
+      if (!institutionId || !roomId || !teacherId || !startTime || !endTime || !subject) {
+        sendJson(res, 400, { error: 'Заполните обязательные поля расписания' });
+        return;
       }
-    },
-  );
+      const slotState =
+        body?.slotState === 'completed' ||
+        body?.slotState === 'active' ||
+        body?.slotState === 'upcoming'
+          ? body.slotState
+          : 'upcoming';
 
-  app.patch(
-    '/api/schedule/:slotId',
-    requireAuth,
-    requireRoles(['super_admin', 'admin']),
-    (req, res) => {
+      const slot = roomFlowStore.createScheduleSlot(authUser, {
+        institutionId,
+        roomId,
+        teacherId,
+        startTime,
+        endTime,
+        subject,
+        groupName: groupName || 'Общая группа',
+        slotState,
+      });
+      sendJson(res, 201, { slot });
+    } catch (err) {
+      const mapped = mapStoreError(err);
+      sendJson(res, mapped.status, { error: mapped.message });
+    }
+    return;
+  }
+
+  match = pathname.match(/^\/api\/schedule\/([^/]+)$/);
+  if (match && (method === 'PATCH' || method === 'DELETE')) {
+    if (!hasRole(authUser, ['super_admin', 'admin'], res)) return;
+    const slotId = decodeURIComponent(match[1]);
+
+    if (method === 'PATCH') {
       try {
-        const roomId = typeof req.body?.roomId === 'string' ? req.body.roomId : undefined;
-        const startTime =
-          typeof req.body?.startTime === 'string' ? req.body.startTime : undefined;
-        const endTime = typeof req.body?.endTime === 'string' ? req.body.endTime : undefined;
+        const roomId = typeof body?.roomId === 'string' ? body.roomId : undefined;
+        const startTime = typeof body?.startTime === 'string' ? body.startTime : undefined;
+        const endTime = typeof body?.endTime === 'string' ? body.endTime : undefined;
         const slotState =
-          req.body?.slotState === 'completed' ||
-          req.body?.slotState === 'active' ||
-          req.body?.slotState === 'upcoming'
-            ? req.body.slotState
+          body?.slotState === 'completed' ||
+          body?.slotState === 'active' ||
+          body?.slotState === 'upcoming'
+            ? body.slotState
             : undefined;
 
         if (!roomId && !startTime && !endTime && !slotState) {
-          res.status(400).json({ error: 'Не указаны изменения для занятия' });
+          sendJson(res, 400, { error: 'Не указаны изменения для занятия' });
           return;
         }
 
-        const slot = roomFlowStore.updateScheduleSlot(req.authUser, String(req.params.slotId), {
+        const slot = roomFlowStore.updateScheduleSlot(authUser, slotId, {
           roomId,
           startTime,
           endTime,
           slotState,
         });
-        res.json({ slot });
+        sendJson(res, 200, { slot });
       } catch (err) {
         const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
+        sendJson(res, mapped.status, { error: mapped.message });
       }
-    },
-  );
+      return;
+    }
 
-  app.delete(
-    '/api/schedule/:slotId',
-    requireAuth,
-    requireRoles(['super_admin', 'admin']),
-    (req, res) => {
-      try {
-        roomFlowStore.deleteScheduleSlot(req.authUser, String(req.params.slotId));
-        res.json({ ok: true });
-      } catch (err) {
-        const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
-      }
-    },
-  );
+    try {
+      roomFlowStore.deleteScheduleSlot(authUser, slotId);
+      sendJson(res, 200, { ok: true });
+    } catch (err) {
+      const mapped = mapStoreError(err);
+      sendJson(res, mapped.status, { error: mapped.message });
+    }
+    return;
+  }
 
   // Defects
-  app.post('/api/defects', requireAuth, (req, res) => {
+  if (method === 'POST' && pathname === '/api/defects') {
     try {
-      const roomId = typeof req.body?.roomId === 'string' ? req.body.roomId : '';
-      const description =
-        typeof req.body?.description === 'string' ? req.body.description.trim() : '';
+      const roomId = typeof body?.roomId === 'string' ? body.roomId : '';
+      const description = typeof body?.description === 'string' ? body.description.trim() : '';
       if (!roomId || description.length < 5) {
-        res.status(400).json({ error: 'Выберите кабинет и опишите неисправность (от 5 символов)' });
+        sendJson(res, 400, {
+          error: 'Выберите кабинет и опишите неисправность (от 5 символов)',
+        });
         return;
       }
 
@@ -677,259 +860,213 @@ async function startServer() {
         'Электропитание',
         'Другое',
       ];
-      const category = categories.includes(req.body?.category) ? req.body.category : 'Другое';
-
+      const category = categories.includes(body?.category) ? body.category : 'Другое';
       const priorities = ['critical', 'high', 'medium', 'low'];
-      const priority = priorities.includes(req.body?.priority) ? req.body.priority : 'medium';
+      const priority = priorities.includes(body?.priority) ? body.priority : 'medium';
 
-      const photoUrl = saveValidatedPhoto(req.body?.photoDataUrl);
-      const defect = roomFlowStore.createDefect(req.authUser, {
+      const photoUrl = saveValidatedPhoto(body?.photoDataUrl);
+      const defect = roomFlowStore.createDefect(authUser, {
         roomId,
         category,
         priority,
         description,
         photoUrl,
       });
-      res.status(201).json({ defect });
+      sendJson(res, 201, { defect });
     } catch (err) {
       const mapped = mapStoreError(err);
-      res.status(mapped.status).json({ error: mapped.message });
+      sendJson(res, mapped.status, { error: mapped.message });
     }
-  });
+    return;
+  }
 
-  app.patch(
-    '/api/defects/:defectId',
-    requireAuth,
-    requireRoles(['super_admin', 'admin', 'technician']),
-    (req, res) => {
-      try {
-        const statuses = ['open', 'in_progress', 'resolved'];
-        if (!statuses.includes(req.body?.status)) {
-          res.status(400).json({ error: 'Укажите корректный статус заявки' });
-          return;
-        }
-        const resolutionNote =
-          typeof req.body?.resolutionNote === 'string' ? req.body.resolutionNote : undefined;
-
-        const defect = roomFlowStore.updateDefect(req.authUser, String(req.params.defectId), {
-          status: req.body.status,
-          resolutionNote,
-        });
-        res.json({ defect });
-      } catch (err) {
-        const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
+  match = pathname.match(/^\/api\/defects\/([^/]+)$/);
+  if (method === 'PATCH' && match) {
+    if (!hasRole(authUser, ['super_admin', 'admin', 'technician'], res)) return;
+    try {
+      const defectId = decodeURIComponent(match[1]);
+      const statuses = ['open', 'in_progress', 'resolved'];
+      if (!statuses.includes(body?.status)) {
+        sendJson(res, 400, { error: 'Укажите корректный статус заявки' });
+        return;
       }
-    },
-  );
+      const resolutionNote =
+        typeof body?.resolutionNote === 'string' ? body.resolutionNote : undefined;
+
+      const defect = roomFlowStore.updateDefect(authUser, defectId, {
+        status: body.status,
+        resolutionNote,
+      });
+      sendJson(res, 200, { defect });
+    } catch (err) {
+      const mapped = mapStoreError(err);
+      sendJson(res, mapped.status, { error: mapped.message });
+    }
+    return;
+  }
 
   // Notifications
-  app.post(
-    '/api/notifications/remind',
-    requireAuth,
-    requireRoles(['super_admin', 'admin']),
-    (req, res) => {
-      try {
-        const institutionId =
-          typeof req.body?.institutionId === 'string' ? req.body.institutionId : '';
-        const recipientUserId =
-          typeof req.body?.recipientUserId === 'string' ? req.body.recipientUserId : '';
-        const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
-        const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
-        if (!institutionId || !recipientUserId || !title || !message) {
-          res.status(400).json({ error: 'Заполните получателя, заголовок и текст напоминания' });
-          return;
-        }
-        const roomId = typeof req.body?.roomId === 'string' ? req.body.roomId : null;
-        const notification = roomFlowStore.sendReminder(req.authUser, {
-          institutionId,
-          recipientUserId,
-          roomId,
-          title,
-          message,
-        });
-        res.status(201).json({ notification });
-      } catch (err) {
-        const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
-      }
-    },
-  );
-
-  app.patch('/api/notifications/:id/read', requireAuth, (req, res) => {
+  if (method === 'POST' && pathname === '/api/notifications/remind') {
+    if (!hasRole(authUser, ['super_admin', 'admin'], res)) return;
     try {
-      roomFlowStore.markNotificationRead(req.authUser, String(req.params.id));
-      res.json({ ok: true });
+      const institutionId = typeof body?.institutionId === 'string' ? body.institutionId : '';
+      const recipientUserId = typeof body?.recipientUserId === 'string' ? body.recipientUserId : '';
+      const title = typeof body?.title === 'string' ? body.title.trim() : '';
+      const message = typeof body?.message === 'string' ? body.message.trim() : '';
+      if (!institutionId || !recipientUserId || !title || !message) {
+        sendJson(res, 400, { error: 'Заполните получателя, заголовок и текст напоминания' });
+        return;
+      }
+      const roomId = typeof body?.roomId === 'string' ? body.roomId : null;
+      const notification = roomFlowStore.sendReminder(authUser, {
+        institutionId,
+        recipientUserId,
+        roomId,
+        title,
+        message,
+      });
+      sendJson(res, 201, { notification });
     } catch (err) {
       const mapped = mapStoreError(err);
-      res.status(mapped.status).json({ error: mapped.message });
+      sendJson(res, mapped.status, { error: mapped.message });
     }
-  });
+    return;
+  }
 
-  app.post('/api/notifications/read-all', requireAuth, (req, res) => {
-    roomFlowStore.markAllNotificationsRead(req.authUser);
-    res.json({ ok: true });
-  });
+  match = pathname.match(/^\/api\/notifications\/([^/]+)\/read$/);
+  if (method === 'PATCH' && match) {
+    try {
+      roomFlowStore.markNotificationRead(authUser, decodeURIComponent(match[1]));
+      sendJson(res, 200, { ok: true });
+    } catch (err) {
+      const mapped = mapStoreError(err);
+      sendJson(res, mapped.status, { error: mapped.message });
+    }
+    return;
+  }
+
+  if (method === 'POST' && pathname === '/api/notifications/read-all') {
+    roomFlowStore.markAllNotificationsRead(authUser);
+    sendJson(res, 200, { ok: true });
+    return;
+  }
 
   // Institutions & RBAC
-  app.post(
-    '/api/institutions',
-    requireAuth,
-    requireRoles(['super_admin']),
-    (req, res) => {
-      try {
-        const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-        const shortName = typeof req.body?.shortName === 'string' ? req.body.shortName.trim() : '';
-        const address = typeof req.body?.address === 'string' ? req.body.address.trim() : '';
-        const building = typeof req.body?.building === 'string' ? req.body.building.trim() : '';
-        if (!name || !shortName || !address || !building) {
-          res.status(400).json({ error: 'Заполните все поля нового учреждения' });
-          return;
-        }
-        const institution = roomFlowStore.createInstitution(req.authUser, {
-          name,
-          shortName,
-          address,
-          building,
-          floorsCount: Number(req.body?.floorsCount) || 2,
-        });
-        res.status(201).json({ institution });
-      } catch (err) {
-        const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
+  if (method === 'POST' && pathname === '/api/institutions') {
+    if (!hasRole(authUser, ['super_admin'], res)) return;
+    try {
+      const name = typeof body?.name === 'string' ? body.name.trim() : '';
+      const shortName = typeof body?.shortName === 'string' ? body.shortName.trim() : '';
+      const address = typeof body?.address === 'string' ? body.address.trim() : '';
+      const building = typeof body?.building === 'string' ? body.building.trim() : '';
+      if (!name || !shortName || !address || !building) {
+        sendJson(res, 400, { error: 'Заполните все поля нового учреждения' });
+        return;
       }
-    },
-  );
-
-  app.post(
-    '/api/users',
-    requireAuth,
-    requireRoles(['super_admin']),
-    (req, res) => {
-      try {
-        const fullName = typeof req.body?.fullName === 'string' ? req.body.fullName.trim() : '';
-        const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
-        const telegramHandle =
-          typeof req.body?.telegramHandle === 'string' ? req.body.telegramHandle.trim() : '';
-        const department =
-          typeof req.body?.department === 'string' ? req.body.department.trim() : '';
-        const allowedRoles = ['super_admin', 'admin', 'teacher', 'technician'];
-        const role = allowedRoles.includes(req.body?.role) ? req.body.role : 'teacher';
-        const institutionIds = Array.isArray(req.body?.institutionIds)
-          ? req.body.institutionIds.filter((x) => typeof x === 'string')
-          : [];
-        const password = typeof req.body?.password === 'string' ? req.body.password : undefined;
-
-        if (!fullName || !email) {
-          res.status(400).json({ error: 'Укажите ФИО и электронную почту сотрудника' });
-          return;
-        }
-
-        const user = roomFlowStore.createUser(req.authUser, {
-          fullName,
-          email,
-          telegramHandle: telegramHandle || `@${email.split('@')[0]}`,
-          role,
-          department,
-          institutionIds,
-          password,
-        });
-        res.status(201).json({ user });
-      } catch (err) {
-        const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
-      }
-    },
-  );
-
-  app.delete(
-    '/api/users/:userId',
-    requireAuth,
-    requireRoles(['super_admin']),
-    (req, res) => {
-      try {
-        roomFlowStore.deleteUser(req.authUser, String(req.params.userId));
-        res.json({ ok: true });
-      } catch (err) {
-        const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
-      }
-    },
-  );
-
-  app.patch(
-    '/api/users/:userId/role',
-    requireAuth,
-    requireRoles(['super_admin']),
-    (req, res) => {
-      try {
-        const allowedRoles = ['super_admin', 'admin', 'teacher', 'technician'];
-        const role = allowedRoles.includes(req.body?.role) ? req.body.role : undefined;
-        const institutionIds = Array.isArray(req.body?.institutionIds)
-          ? req.body.institutionIds.filter((x) => typeof x === 'string')
-          : undefined;
-        const user = roomFlowStore.updateUserRole(req.authUser, String(req.params.userId), {
-          role,
-          institutionIds,
-        });
-        res.json({ user });
-      } catch (err) {
-        const mapped = mapStoreError(err);
-        res.status(mapped.status).json({ error: mapped.message });
-      }
-    },
-  );
-
-  app.post(
-    '/api/admin/reset-empty',
-    requireAuth,
-    requireRoles(['super_admin']),
-    (req, res) => {
-      roomFlowStore.resetToEmpty(req.authUser);
-      res.json({ ok: true });
-    },
-  );
-
-  // Internal bridge for Python Telegram Bot process
-  app.post('/api/internal/telegram/resolve-user', requireInternalBotSecret, (req, res) => {
-    const chatId = typeof req.body?.chatId === 'number' ? req.body.chatId : NaN;
-    const username = typeof req.body?.username === 'string' ? req.body.username : undefined;
-    if (!Number.isFinite(chatId)) {
-      res.status(400).json({ error: 'Invalid chatId' });
-      return;
+      const institution = roomFlowStore.createInstitution(authUser, {
+        name,
+        shortName,
+        address,
+        building,
+        floorsCount: Number(body?.floorsCount) || 2,
+      });
+      sendJson(res, 201, { institution });
+    } catch (err) {
+      const mapped = mapStoreError(err);
+      sendJson(res, mapped.status, { error: mapped.message });
     }
-    const user = roomFlowStore.findOrLinkTelegramUser(chatId, username);
-    res.json({ user: user ? toPublicUser(user) : null });
-  });
+    return;
+  }
 
-  app.post('/api/internal/telegram/summary', requireInternalBotSecret, (req, res) => {
-    const userId = typeof req.body?.userId === 'string' ? req.body.userId : '';
-    const user = roomFlowStore.findUserById(userId);
-    if (!user) {
-      res.status(404).json({ error: 'User not found' });
-      return;
+  if (method === 'POST' && pathname === '/api/users') {
+    if (!hasRole(authUser, ['super_admin'], res)) return;
+    try {
+      const fullName = typeof body?.fullName === 'string' ? body.fullName.trim() : '';
+      const email = typeof body?.email === 'string' ? body.email.trim() : '';
+      const telegramHandle =
+        typeof body?.telegramHandle === 'string' ? body.telegramHandle.trim() : '';
+      const department = typeof body?.department === 'string' ? body.department.trim() : '';
+      const allowedRoles = ['super_admin', 'admin', 'teacher', 'technician'];
+      const role = allowedRoles.includes(body?.role) ? body.role : 'teacher';
+      const institutionIds = Array.isArray(body?.institutionIds)
+        ? body.institutionIds.filter((x) => typeof x === 'string')
+        : [];
+      const password = typeof body?.password === 'string' ? body.password : undefined;
+
+      if (!fullName || !email) {
+        sendJson(res, 400, { error: 'Укажите ФИО и электронную почту сотрудника' });
+        return;
+      }
+
+      const user = roomFlowStore.createUser(authUser, {
+        fullName,
+        email,
+        telegramHandle: telegramHandle || `@${email.split('@')[0]}`,
+        role,
+        department,
+        institutionIds,
+        password,
+      });
+      sendJson(res, 201, { user });
+    } catch (err) {
+      const mapped = mapStoreError(err);
+      sendJson(res, mapped.status, { error: mapped.message });
     }
-    res.json(roomFlowStore.getBotSummaryForUser(user));
-  });
+    return;
+  }
 
-  // Telegram Mini App Bot routes (delegated exclusively to Python bot process)
-  const getOriginHint = (req) => {
-    const host = req.get('x-forwarded-host') || req.get('host');
-    if (!host) return undefined;
-    const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
-    return `${proto}://${host}`;
-  };
+  match = pathname.match(/^\/api\/users\/([^/]+)$/);
+  if (method === 'DELETE' && match) {
+    if (!hasRole(authUser, ['super_admin'], res)) return;
+    try {
+      roomFlowStore.deleteUser(authUser, decodeURIComponent(match[1]));
+      sendJson(res, 200, { ok: true });
+    } catch (err) {
+      const mapped = mapStoreError(err);
+      sendJson(res, mapped.status, { error: mapped.message });
+    }
+    return;
+  }
 
-  app.get('/api/telegram/status', requireAuth, async (req, res) => {
+  match = pathname.match(/^\/api\/users\/([^/]+)\/role$/);
+  if (method === 'PATCH' && match) {
+    if (!hasRole(authUser, ['super_admin'], res)) return;
+    try {
+      const allowedRoles = ['super_admin', 'admin', 'teacher', 'technician'];
+      const role = allowedRoles.includes(body?.role) ? body.role : undefined;
+      const institutionIds = Array.isArray(body?.institutionIds)
+        ? body.institutionIds.filter((x) => typeof x === 'string')
+        : undefined;
+      const user = roomFlowStore.updateUserRole(authUser, decodeURIComponent(match[1]), {
+        role,
+        institutionIds,
+      });
+      sendJson(res, 200, { user });
+    } catch (err) {
+      const mapped = mapStoreError(err);
+      sendJson(res, mapped.status, { error: mapped.message });
+    }
+    return;
+  }
+
+  if (method === 'POST' && pathname === '/api/admin/reset-empty') {
+    if (!hasRole(authUser, ['super_admin'], res)) return;
+    roomFlowStore.resetToEmpty(authUser);
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  // Telegram Mini App Bot admin endpoints
+  if (method === 'GET' && pathname === '/api/telegram/status') {
     const originHint = getOriginHint(req);
     try {
       const qs = originHint ? `?originHint=${encodeURIComponent(originHint)}` : '';
       const result = await callPythonBot(`/status${qs}`, 'GET');
-      res.json(result.data);
+      sendJson(res, 200, result.data);
     } catch {
       const fallbackBase =
         process.env.APP_URL?.trim() || originHint || `http://localhost:${PORT}`;
-      res.json({
+      sendJson(res, 200, {
         configured: Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim()),
         connected: false,
         botUsername: null,
@@ -940,80 +1077,56 @@ async function startServer() {
         lastError: 'Python-сервис бота запускается…',
       });
     }
-  });
+    return;
+  }
 
-  app.post(
-    '/api/telegram/configure',
-    requireAuth,
-    requireRoles(['super_admin']),
-    async (req, res) => {
-      try {
-        const token = typeof req.body?.token === 'string' ? req.body.token : '';
-        if (!token.trim()) {
-          res.status(400).json({ error: 'Укажите токен Telegram-бота от @BotFather' });
-          return;
-        }
-        const result = await callPythonBot('/configure', 'POST', {
-          token,
-          originHint: getOriginHint(req) || '',
-        });
-        if (result.status >= 400) {
-          res.status(result.status).json({
-            error: result.data.error || 'Не удалось подключить Telegram-бота',
-          });
-          return;
-        }
-        res.json(result.data);
-      } catch (err) {
-        res.status(400).json({
-          error: err instanceof Error ? err.message : 'Не удалось подключить Telegram-бота',
-        });
-      }
-    },
-  );
-
-  app.post(
-    '/api/telegram/disconnect',
-    requireAuth,
-    requireRoles(['super_admin']),
-    async (req, res) => {
-      try {
-        const result = await callPythonBot('/disconnect', 'POST', {
-          originHint: getOriginHint(req) || '',
-        });
-        res.json(result.data);
-      } catch (err) {
-        res.status(500).json({
-          error: err instanceof Error ? err.message : 'Не удалось отключить бота',
-        });
-      }
-    },
-  );
-
-  app.post('/api/telegram/webhook', async (req, res) => {
-    const secretHeader = req.header('x-telegram-bot-api-secret-token') || '';
+  if (method === 'POST' && pathname === '/api/telegram/configure') {
+    if (!hasRole(authUser, ['super_admin'], res)) return;
     try {
-      const result = await callPythonBot('/webhook-update', 'POST', {
-        secretHeader,
-        update: req.body,
-        originHint: getOriginHint(req) || '',
-      });
-      if (result.status === 403) {
-        res.status(403).json({ error: 'Invalid webhook secret' });
+      const token = typeof body?.token === 'string' ? body.token : '';
+      if (!token.trim()) {
+        sendJson(res, 400, { error: 'Укажите токен Telegram-бота от @BotFather' });
         return;
       }
-    } catch {
-      // Acknowledge update so Telegram doesn't retry endlessly
+      const result = await callPythonBot('/configure', 'POST', {
+        token,
+        originHint: getOriginHint(req) || '',
+      });
+      if (result.status >= 400) {
+        sendJson(res, result.status, {
+          error: result.data.error || 'Не удалось подключить Telegram-бота',
+        });
+        return;
+      }
+      sendJson(res, 200, result.data);
+    } catch (err) {
+      sendJson(res, 400, {
+        error: err instanceof Error ? err.message : 'Не удалось подключить Telegram-бота',
+      });
     }
-    res.json({ ok: true });
-  });
+    return;
+  }
+
+  if (method === 'POST' && pathname === '/api/telegram/disconnect') {
+    if (!hasRole(authUser, ['super_admin'], res)) return;
+    try {
+      const result = await callPythonBot('/disconnect', 'POST', {
+        originHint: getOriginHint(req) || '',
+      });
+      sendJson(res, 200, result.data);
+    } catch (err) {
+      sendJson(res, 500, {
+        error: err instanceof Error ? err.message : 'Не удалось отключить бота',
+      });
+    }
+    return;
+  }
 
   // CSV Report Export
-  app.get('/api/reports/audit.csv', requireAuth, (req, res) => {
-    const instParam =
-      typeof req.query.institutionId === 'string' ? req.query.institutionId : undefined;
-    const logs = roomFlowStore.getAuditLogsForCsv(req.authUser, instParam);
-    const snapshot = roomFlowStore.getWorkspaceForUser(req.authUser, instParam);
+  if (method === 'GET' && pathname === '/api/reports/audit.csv') {
+    const instParam = parsedUrl.searchParams.get('institutionId') || undefined;
+    const logs = roomFlowStore.getAuditLogsForCsv(authUser, instParam);
+    const snapshot = roomFlowStore.getWorkspaceForUser(authUser, instParam);
     const instMap = new Map(snapshot.institutions.map((i) => [i.id, i.shortName]));
     const userMap = new Map(snapshot.users.map((u) => [u.id, u.fullName]));
 
@@ -1035,27 +1148,94 @@ async function startServer() {
     );
 
     const csv = '\uFEFF' + [header, ...rows].join('\r\n');
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="roomflow-audit-report.csv"');
-    res.send(csv);
-  });
-
-  // Vite / Static Frontend
-  if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
+    sendText(res, 200, csv, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="roomflow-audit-report.csv"',
     });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
+    return;
   }
 
+  sendJson(res, 404, { error: 'Маршрут API не найден' });
+}
+
+function handleStaticRequest(req, res, parsedUrl) {
+  const method = (req.method || 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') {
+    sendJson(res, 405, { error: 'Method Not Allowed' });
+    return;
+  }
+
+  let pathname;
+  try {
+    pathname = decodeURIComponent(parsedUrl.pathname);
+  } catch {
+    sendText(res, 400, 'Bad Request');
+    return;
+  }
+
+  if (pathname === '/styles.css') {
+    const stylesPath = path.resolve(PUBLIC_DIR, 'styles.css');
+    if (serveStaticFile(req, res, stylesPath, 'text/css; charset=utf-8')) return;
+    sendText(res, 404, 'Not Found');
+    return;
+  }
+
+  if (pathname.startsWith('/vendor/')) {
+    const rel = pathname.slice('/vendor/'.length);
+    const targetPath = path.resolve(PUBLIC_VENDOR_DIR, rel);
+    if (
+      targetPath.startsWith(PUBLIC_VENDOR_DIR + path.sep) &&
+      serveStaticFile(req, res, targetPath)
+    ) {
+      return;
+    }
+    sendText(res, 404, 'Not Found');
+    return;
+  }
+
+  if (pathname.startsWith('/src/')) {
+    const rel = pathname.slice('/src/'.length);
+    const targetPath = path.resolve(SRC_DIR, rel);
+    if (
+      targetPath === SRC_SERVER_DIR ||
+      targetPath.startsWith(SRC_SERVER_DIR + path.sep)
+    ) {
+      sendText(res, 403, 'Forbidden');
+      return;
+    }
+    if (targetPath.startsWith(SRC_DIR + path.sep) && serveStaticFile(req, res, targetPath)) {
+      return;
+    }
+    sendText(res, 404, 'Not Found');
+    return;
+  }
+
+  if (pathname === '/' || pathname === '/index.html') {
+    if (serveStaticFile(req, res, INDEX_HTML_PATH, 'text/html; charset=utf-8')) return;
+    sendText(res, 404, 'Not Found');
+    return;
+  }
+
+  // Missing asset files should never fall back to index.html
+  if (/\.(js|mjs|css|map|png|jpg|jpeg|webp|svg|ico|json)$/i.test(pathname)) {
+    const publicRel = pathname.replace(/^\/+/, '');
+    const publicTarget = path.resolve(PUBLIC_DIR, publicRel);
+    if (
+      publicTarget.startsWith(PUBLIC_DIR + path.sep) &&
+      serveStaticFile(req, res, publicTarget)
+    ) {
+      return;
+    }
+    sendText(res, 404, 'Not Found');
+    return;
+  }
+
+  // SPA fallback
+  if (serveStaticFile(req, res, INDEX_HTML_PATH, 'text/html; charset=utf-8')) return;
+  sendText(res, 404, 'Not Found');
+}
+
+function startServer() {
   roomFlowStore.setNotificationListener((notification, recipient) => {
     if (!recipient?.telegramChatId) return;
     void callPythonBot('/notify', 'POST', {
@@ -1064,8 +1244,26 @@ async function startServer() {
     }).catch(() => undefined);
   });
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`RoomFlow server listening on http://0.0.0.0:${PORT}`);
+  const server = http.createServer(async (req, res) => {
+    try {
+      const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      if (parsedUrl.pathname.startsWith('/api/')) {
+        await handleApiRequest(req, res, parsedUrl);
+      } else {
+        handleStaticRequest(req, res, parsedUrl);
+      }
+    } catch (err) {
+      console.error('Unhandled HTTP error:', err);
+      if (!res.headersSent) {
+        sendJson(res, 500, { error: 'Внутренняя ошибка сервера' });
+      } else {
+        res.end();
+      }
+    }
+  });
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`RoomFlow pure Node server listening on http://0.0.0.0:${PORT}`);
     startPythonBotProcess();
   });
 }

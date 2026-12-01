@@ -1,4 +1,4 @@
-import React from 'react';
+import { html } from '/vendor/react-runtime.js';
 import {
   ArrowUUpLeft,
   ArrowsLeftRight,
@@ -12,7 +12,7 @@ import {
   ProjectorScreenChart,
   WarningOctagon,
   Wrench,
-} from '@phosphor-icons/react';
+} from '../Icons.js';
 import { formatCountdownClock, getInitials } from '../../utils/formatters.js';
 
 function getRoomTypeIcon(type) {
@@ -98,19 +98,19 @@ export const FloorBlueprint = ({
           ? 'bg-[#0F766E]'
           : 'bg-[#B45309]';
 
-    return (
+    return html`
       <div
-        key={room.id}
-        onClick={() => onSelectRoom(room)}
+        key=${room.id}
+        onClick=${() => onSelectRoom(room)}
         role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
+        tabIndex=${0}
+        onKeyDown=${(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             onSelectRoom(room);
           }
         }}
-        className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-3.5 text-left transition-all ${
+        className=${`flex cursor-pointer flex-col justify-between rounded-2xl border p-3.5 text-left transition-all ${
           isWide ? 'sm:col-span-2' : 'sm:col-span-1'
         } ${cardTone}`}
       >
@@ -118,115 +118,123 @@ export const FloorBlueprint = ({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} aria-hidden="true" />
+                <span className=${`h-2 w-2 shrink-0 rounded-full ${dotColor}`} aria-hidden="true"></span>
                 <span className="font-mono text-sm font-bold text-[#0F172A] tabular-nums">
-                  {room.number}
+                  ${room.number}
                 </span>
                 <span className="inline-flex min-w-0 items-center gap-1 text-[11px] font-medium text-[#64748B]">
-                  <TypeIcon weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#64748B]" />
-                  <span className="truncate">{room.type}</span>
+                  <${TypeIcon} weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#64748B]" />
+                  <span className="truncate">${room.type}</span>
                 </span>
               </div>
               <div className="mt-1.5 truncate font-display text-xs font-bold text-[#0F172A]">
-                {room.name}
+                ${room.name}
               </div>
             </div>
 
             <div className="flex shrink-0 flex-col items-end gap-1">
-              {key && (
+              ${key &&
+              html`
                 <span className="font-mono text-[11px] font-semibold text-[#64748B]">
-                  {key.code}
+                  ${key.code}
                 </span>
-              )}
-              {openDefect && (
+              `}
+              ${openDefect &&
+              html`
                 <span
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#BE123C]"
-                  title={openDefect.category}
+                  title=${openDefect.category}
                 >
-                  <Wrench weight="regular" className="h-3 w-3 shrink-0" />
+                  <${Wrench} weight="regular" className="h-3 w-3 shrink-0" />
                   АХЧ
                 </span>
-              )}
+              `}
             </div>
           </div>
 
           <div className="mt-3 space-y-2">
-            {holder ? (
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <div
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-[10px] font-bold text-white ${
-                      isOverdue ? 'bg-[#BE123C]' : 'bg-[#1D4ED8]'
-                    }`}
-                  >
-                    {getInitials(holder.fullName)}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-semibold text-[#0F172A]">
-                      {holder.fullName.split(' ').slice(0, 2).join(' ')}
+            ${holder
+              ? html`
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <div
+                        className=${`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-[10px] font-bold text-white ${
+                          isOverdue ? 'bg-[#BE123C]' : 'bg-[#1D4ED8]'
+                        }`}
+                      >
+                        ${getInitials(holder.fullName)}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-semibold text-[#0F172A]">
+                          ${holder.fullName.split(' ').slice(0, 2).join(' ')}
+                        </div>
+                        <div className="truncate font-mono text-[10px] text-[#64748B]">
+                          ${holder.telegramHandle}
+                        </div>
+                      </div>
                     </div>
-                    <div className="truncate font-mono text-[10px] text-[#64748B]">
-                      {holder.telegramHandle}
-                    </div>
+
+                    ${countdown &&
+                    html`
+                      <span
+                        className=${`shrink-0 font-mono text-xs font-bold tabular-nums ${
+                          isOverdue || countdown.isOverdue ? 'text-[#BE123C]' : 'text-[#B45309]'
+                        }`}
+                      >
+                        ${countdown.text}
+                      </span>
+                    `}
                   </div>
-                </div>
+                `
+              : html`
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
+                      ${isMaint
+                        ? html`
+                            <>
+                              <${Wrench} weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#BE123C]" />
+                              <span className="truncate text-[#BE123C]">На обслуживании</span>
+                            </>
+                          `
+                        : html`
+                            <>
+                              <${CheckCircle} weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
+                              <span className="truncate text-[#0F766E]">Ключ на вахте</span>
+                            </>
+                          `}
+                    </span>
+                    <span className="shrink-0 font-mono text-[11px] text-[#64748B] tabular-nums">
+                      ${room.capacity} м.
+                    </span>
+                  </div>
+                `}
 
-                {countdown && (
-                  <span
-                    className={`shrink-0 font-mono text-xs font-bold tabular-nums ${
-                      isOverdue || countdown.isOverdue ? 'text-[#BE123C]' : 'text-[#B45309]'
-                    }`}
-                  >
-                    {countdown.text}
-                  </span>
-                )}
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
-                  {isMaint ? (
-                    <>
-                      <Wrench weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#BE123C]" />
-                      <span className="truncate text-[#BE123C]">На обслуживании</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
-                      <span className="truncate text-[#0F766E]">Ключ на вахте</span>
-                    </>
-                  )}
-                </span>
-                <span className="shrink-0 font-mono text-[11px] text-[#64748B] tabular-nums">
-                  {room.capacity} м.
-                </span>
-              </div>
-            )}
-
-            {activeSlot && (
+            ${activeSlot &&
+            html`
               <div>
                 <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#1D4ED8]">
-                  <span className="truncate">{activeSlot.subject}</span>
+                  <span className="truncate">${activeSlot.subject}</span>
                   <span className="shrink-0 font-mono tabular-nums">
-                    {activeSlot.startTime}–{activeSlot.endTime}
+                    ${activeSlot.startTime}–${activeSlot.endTime}
                   </span>
                 </div>
                 <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
                   <div
                     className="h-full rounded-full bg-[#1D4ED8] transition-all"
-                    style={{ width: `${activeProgress}%` }}
-                  />
+                    style=${{ width: `${activeProgress}%` }}
+                  ></div>
                 </div>
               </div>
-            )}
+            `}
           </div>
         </div>
 
         <div
           className="mt-3 flex items-center justify-between gap-2 border-t border-[#E2E8F0]/80 pt-2.5"
-          onClick={(e) => e.stopPropagation()}
+          onClick=${(e) => e.stopPropagation()}
         >
           <span className="text-[11px] font-medium text-[#64748B]">
-            {isMaint
+            ${isMaint
               ? 'Ремонт'
               : isOverdue
                 ? 'Просрочка'
@@ -238,57 +246,67 @@ export const FloorBlueprint = ({
           </span>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            {isOverdue && holder && canManage && (
+            ${isOverdue &&
+            holder &&
+            canManage &&
+            html`
               <button
                 type="button"
-                onClick={() => onSendReminder(room, holder)}
+                onClick=${() => onSendReminder(room, holder)}
                 className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#FECDD3] bg-white px-2.5 text-[11px] font-semibold text-[#BE123C] hover:bg-[#FFF1F2]"
               >
-                <Bell weight="regular" className="h-3.5 w-3.5 shrink-0" />
+                <${Bell} weight="regular" className="h-3.5 w-3.5 shrink-0" />
                 <span>Напомнить</span>
               </button>
-            )}
+            `}
 
-            {canActOnKey && key && key.status === 'available' && !isMaint && (
+            ${canActOnKey &&
+            key &&
+            key.status === 'available' &&
+            !isMaint &&
+            html`
               <button
                 type="button"
-                onClick={() => onOpenKeyAction('issue', key)}
+                onClick=${() => onOpenKeyAction('issue', key)}
                 className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#1D4ED8] px-3 text-[11px] font-semibold text-white hover:bg-[#1E40AF]"
               >
-                <Key weight="regular" className="h-3.5 w-3.5 shrink-0" />
-                <span>{currentUser.role === 'teacher' ? 'Взять' : 'Выдать'}</span>
+                <${Key} weight="regular" className="h-3.5 w-3.5 shrink-0" />
+                <span>${currentUser.role === 'teacher' ? 'Взять' : 'Выдать'}</span>
               </button>
-            )}
+            `}
 
-            {canActOnKey && key && key.status !== 'available' && (
+            ${canActOnKey &&
+            key &&
+            key.status !== 'available' &&
+            html`
               <>
                 <button
                   type="button"
-                  onClick={() => onOpenKeyAction('transfer', key)}
+                  onClick=${() => onOpenKeyAction('transfer', key)}
                   className="inline-flex min-h-[32px] items-center justify-center rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-[11px] font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
                   title="Передать коллеге"
                   aria-label="Передать ключ"
                 >
-                  <ArrowsLeftRight weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" />
+                  <${ArrowsLeftRight} weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => onOpenKeyAction('return', key)}
+                  onClick=${() => onOpenKeyAction('return', key)}
                   className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#ECFDF5] px-2.5 text-[11px] font-semibold text-[#0F766E] hover:bg-[#D1FAE5]"
                   title="Принять возврат"
                 >
-                  <ArrowUUpLeft weight="regular" className="h-3.5 w-3.5 shrink-0" />
+                  <${ArrowUUpLeft} weight="regular" className="h-3.5 w-3.5 shrink-0" />
                   <span>Сдать</span>
                 </button>
               </>
-            )}
+            `}
           </div>
         </div>
       </div>
-    );
+    `;
   };
 
-  return (
+  return html`
     <div className="blueprint-grid rounded-2xl border border-[#E2E8F0] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-5">
       <div className="mb-4 flex flex-col gap-2.5 border-b border-[#E2E8F0] pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -302,37 +320,39 @@ export const FloorBlueprint = ({
 
         <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-[#64748B]">
           <span className="inline-flex items-center gap-1.5">
-            <CheckCircle weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
+            <${CheckCircle} weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
             Свободна
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <Key weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
+            <${Key} weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
             Выдан
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <WarningOctagon weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#BE123C]" />
+            <${WarningOctagon} weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#BE123C]" />
             Просрочка / Ремонт
           </span>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {northWing.map((r) => renderRoomTile(r))}
+        ${northWing.map((r) => renderRoomTile(r))}
       </div>
 
-      {southWing.length > 0 && (
+      ${southWing.length > 0 &&
+      html`
         <div className="my-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#CBD5E1] bg-white/80 px-4 py-2 font-mono text-[11px] text-[#64748B]">
           <span>Пост вахты</span>
           <span>Центральный коридор корпуса</span>
           <span>Лестница · Выход</span>
         </div>
-      )}
+      `}
 
-      {southWing.length > 0 && (
+      ${southWing.length > 0 &&
+      html`
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {southWing.map((r) => renderRoomTile(r))}
+          ${southWing.map((r) => renderRoomTile(r))}
         </div>
-      )}
+      `}
     </div>
-  );
+  `;
 };

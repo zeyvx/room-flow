@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { transformSync } from 'esbuild';
 
 const ROOT = process.cwd();
 const IGNORE_DIRS = new Set(['node_modules', 'dist', '.git', 'data', '__pycache__']);
@@ -21,26 +20,33 @@ function walk(dir) {
 }
 
 const files = walk(ROOT);
-const tsFiles = files.filter((f) => f.endsWith('.ts') || f.endsWith('.tsx') || path.basename(f) === 'tsconfig.json');
-if (tsFiles.length > 0) {
-  console.error('Found forbidden TypeScript files:', tsFiles);
+const forbiddenFiles = files.filter(
+  (f) =>
+    f.endsWith('.ts') ||
+    f.endsWith('.tsx') ||
+    f.endsWith('.jsx') ||
+    path.basename(f) === 'tsconfig.json',
+);
+
+if (forbiddenFiles.length > 0) {
+  console.error('Found forbidden TypeScript/JSX files:', forbiddenFiles);
+  process.exit(1);
+}
+
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const depCount = Object.keys(pkg.dependencies || {}).length;
+const devDepCount = Object.keys(pkg.devDependencies || {}).length;
+if (depCount > 0 || devDepCount > 0) {
+  console.error('package.json must not declare external dependencies or devDependencies');
   process.exit(1);
 }
 
 for (const file of files) {
   if (file.endsWith('.js') || file.endsWith('.mjs')) {
-    const rel = path.relative(ROOT, file);
-    if (rel.startsWith(`src${path.sep}`)) {
-      const code = fs.readFileSync(file, 'utf8');
-      transformSync(code, { loader: 'js', sourcefile: rel });
-    } else {
-      execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' });
-    }
-  } else if (file.endsWith('.jsx')) {
-    const rel = path.relative(ROOT, file);
-    const code = fs.readFileSync(file, 'utf8');
-    transformSync(code, { loader: 'jsx', sourcefile: rel });
+    execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' });
   }
 }
 
-console.log('JavaScript/JSX syntax check passed with zero TypeScript files.');
+execFileSync('python3', ['-m', 'compileall', '-q', 'bot'], { stdio: 'inherit' });
+
+console.log('Pure JS/Python check passed: zero npm dependencies, zero TypeScript, zero JSX.');
