@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowUUpLeft,
   BellRinging,
   Clock,
   ClipboardText,
+  Key,
   ListBullets,
   MagnifyingGlass,
   MapTrifold,
@@ -219,89 +221,89 @@ export const OverviewRoomsView: React.FC<OverviewRoomsViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Top Row: Institutional KPI Ledger + Bell Schedule Bar */}
+      {/* Top Metrics & Bell Dynamics */}
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="grid grid-cols-2 divide-x divide-y divide-[#D5D0C7] overflow-hidden rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] sm:grid-cols-5 sm:divide-y-0 xl:col-span-7">
-          <div className="col-span-2 bg-[#1E242B] px-4 py-3 text-[#F4F2ED] sm:col-span-1">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#A4ABB5]">
-              <Clock weight="regular" className="h-3.5 w-3.5 text-[#C89B4B]" />
-              Время вахты
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:col-span-7">
+          <div className="col-span-2 rounded-2xl bg-[#0F172A] p-4 text-white shadow-xs sm:col-span-1">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#94A3B8]">
+              <Clock weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#60A5FA]" />
+              <span className="truncate">Время вахты</span>
             </div>
-            <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-white">
+            <div className="mt-2 font-mono text-xl font-bold tracking-tight tabular-nums">
               {liveClockStr}
             </div>
           </div>
 
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-[#5C626B]">Свободно аудиторий</div>
-            <div className="mt-1 font-display text-xl font-bold text-[#1E6B4B] tabular-nums">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="text-[11px] font-medium text-[#64748B]">Свободно</div>
+            <div className="mt-2 font-display text-2xl font-extrabold text-[#0F766E] tabular-nums">
               {metrics.freeRooms}
-              <span className="text-sm font-medium text-[#8B857A]"> / {metrics.totalRooms}</span>
+              <span className="text-sm font-medium text-[#94A3B8]"> / {metrics.totalRooms}</span>
             </div>
           </div>
 
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-[#5C626B]">Ключей на руках</div>
-            <div className="mt-1 font-display text-xl font-bold text-[#9A6B21] tabular-nums">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="text-[11px] font-medium text-[#64748B]">Ключи на руках</div>
+            <div className="mt-2 font-display text-2xl font-extrabold text-[#B45309] tabular-nums">
               {metrics.keysInHand}
             </div>
           </div>
 
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-[#5C626B]">Просрочено</div>
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="text-[11px] font-medium text-[#64748B]">Просрочено</div>
             <div
-              className={`mt-1 font-display text-xl font-bold tabular-nums ${
-                metrics.overdueCount > 0 ? 'text-[#A82828]' : 'text-[#1C2026]'
+              className={`mt-2 font-display text-2xl font-extrabold tabular-nums ${
+                metrics.overdueCount > 0 ? 'text-[#BE123C]' : 'text-[#0F172A]'
               }`}
             >
               {metrics.overdueCount}
             </div>
           </div>
 
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-[#5C626B]">Заявки АХЧ</div>
-            <div className="mt-1 font-display text-xl font-bold text-[#1F487E] tabular-nums">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="text-[11px] font-medium text-[#64748B]">Заявки АХЧ</div>
+            <div className="mt-2 font-display text-2xl font-extrabold text-[#1D4ED8] tabular-nums">
               {metrics.openDefects}
             </div>
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] xl:col-span-5">
-          <div className="flex items-center justify-between gap-2 border-b border-[#D5D0C7] bg-[#EFECE6] px-4 py-2 text-xs">
-            <div className="flex items-center gap-2 font-semibold text-[#1C2026]">
-              <BellRinging weight="regular" className="h-3.5 w-3.5 text-[#1F487E]" />
-              <span>{bellDynamics.headline}</span>
+        <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] xl:col-span-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[#0F172A]">
+              <BellRinging weight="regular" className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
+              <span className="truncate">{bellDynamics.headline}</span>
             </div>
             {bellDynamics.countdown && (
-              <span className="font-mono text-xs font-semibold text-[#1F487E] tabular-nums">
+              <span className="shrink-0 font-mono text-xs font-bold text-[#1D4ED8] tabular-nums">
                 {bellDynamics.countdown}
               </span>
             )}
           </div>
 
-          <div className="grid grid-cols-2 divide-x divide-y divide-[#D5D0C7] sm:grid-cols-4 sm:divide-y-0">
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {bellDynamics.slotsWithState.map((slot) => (
               <div
                 key={slot.id}
-                className={`px-3 py-2 text-xs ${
+                className={`rounded-xl border px-3 py-2 text-xs ${
                   slot.state === 'active'
-                    ? 'bg-[#E9EFF7]'
+                    ? 'border-[#1D4ED8]/30 bg-[#EFF6FF]'
                     : slot.state === 'done'
-                      ? 'bg-[#EFECE6]/70 text-[#8B857A]'
-                      : 'bg-[#F7F6F2]'
+                      ? 'border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8]'
+                      : 'border-[#E2E8F0] bg-white'
                 }`}
               >
                 <div className="font-display text-xs font-bold">{slot.num}</div>
-                <div className="mt-0.5 font-mono text-[10px] text-[#5C626B] tabular-nums">
+                <div className="mt-0.5 font-mono text-[10px] text-[#64748B] tabular-nums">
                   {slot.time}
                 </div>
-                <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[#D5D0C7]">
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
                   <div
-                    className={`h-full transition-all duration-500 ${
+                    className={`h-full rounded-full transition-all duration-500 ${
                       slot.state === 'active'
-                        ? 'bg-[#1F487E]'
+                        ? 'bg-[#1D4ED8]'
                         : slot.state === 'done'
-                          ? 'bg-[#1E6B4B]/60'
+                          ? 'bg-[#0F766E]'
                           : 'bg-transparent'
                     }`}
                     style={{ width: `${slot.progress}%` }}
@@ -314,26 +316,26 @@ export const OverviewRoomsView: React.FC<OverviewRoomsViewProps> = ({
       </section>
 
       {/* Filter & View Bar */}
-      <div className="flex flex-col gap-3 rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] p-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="flex items-center gap-1 overflow-x-auto pb-0.5 sm:pb-0">
             {(
               [
-                { id: 'all', label: 'Все аудитории' },
+                { id: 'all', label: 'Все' },
                 { id: 'available', label: 'Свободны' },
                 { id: 'in_use', label: 'Заняты' },
                 { id: 'overdue', label: 'Просрочка' },
-                { id: 'maintenance', label: 'На ремонте' },
+                { id: 'maintenance', label: 'Ремонт' },
               ] as const
             ).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusFilter(tab.id)}
-                className={`min-h-[32px] rounded px-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`min-h-[36px] shrink-0 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                   statusFilter === tab.id
-                    ? 'bg-[#1E242B] text-white'
-                    : 'text-[#5C626B] hover:bg-[#EAE7E1] hover:text-[#1C2026]'
+                    ? 'bg-[#0F172A] text-white'
+                    : 'text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
                 }`}
               >
                 {tab.label}
@@ -341,115 +343,115 @@ export const OverviewRoomsView: React.FC<OverviewRoomsViewProps> = ({
             ))}
           </div>
 
-          <span className="hidden h-5 w-px bg-[#D5D0C7] sm:block" />
-
-          <div className="flex items-center gap-1 rounded-md border border-[#D5D0C7] bg-[#EAE7E1] p-0.5">
-            <button
-              type="button"
-              onClick={() => setFloorFilter('all')}
-              className={`min-h-[28px] rounded px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                floorFilter === 'all'
-                  ? 'bg-[#F7F6F2] text-[#1C2026] shadow-xs'
-                  : 'text-[#5C626B] hover:text-[#1C2026]'
-              }`}
-            >
-              Все этажи
-            </button>
-            {floors.map((fl) => (
+          {floors.length > 0 && (
+            <div className="flex items-center gap-1 overflow-x-auto rounded-xl bg-[#F1F5F9] p-1">
               <button
-                key={fl}
                 type="button"
-                onClick={() => setFloorFilter(fl)}
-                className={`min-h-[28px] rounded px-2.5 font-mono text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
-                  floorFilter === fl
-                    ? 'bg-[#F7F6F2] text-[#1F487E] shadow-xs'
-                    : 'text-[#5C626B] hover:text-[#1C2026]'
+                onClick={() => setFloorFilter('all')}
+                className={`min-h-[30px] shrink-0 rounded-lg px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  floorFilter === 'all'
+                    ? 'bg-white text-[#0F172A] shadow-2xs'
+                    : 'text-[#64748B] hover:text-[#0F172A]'
                 }`}
               >
-                {fl} эт.
+                Все этажи
               </button>
-            ))}
-          </div>
+              {floors.map((fl) => (
+                <button
+                  key={fl}
+                  type="button"
+                  onClick={() => setFloorFilter(fl)}
+                  className={`min-h-[30px] shrink-0 rounded-lg px-2.5 font-mono text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
+                    floorFilter === fl
+                      ? 'bg-white text-[#1D4ED8] shadow-2xs'
+                      : 'text-[#64748B] hover:text-[#0F172A]'
+                  }`}
+                >
+                  {fl} эт.
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:w-64">
+          <div className="relative w-full sm:w-60">
             <MagnifyingGlass
               weight="regular"
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#8B857A]"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
             />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Номер, аудитория, преподаватель..."
-              className="min-h-[34px] w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 pr-3 pl-9 text-xs text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+              placeholder="Номер, кабинет, ФИО..."
+              className="min-h-[38px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] pr-3 pl-9 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
             />
           </div>
 
-          <div className="flex items-center gap-1 rounded-md border border-[#D5D0C7] bg-[#EAE7E1] p-0.5">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F1F5F9] p-1 sm:flex">
             <button
               type="button"
               onClick={() => setLayoutMode('blueprint')}
-              className={`flex min-h-[30px] items-center gap-1.5 rounded px-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 layoutMode === 'blueprint'
-                  ? 'bg-[#F7F6F2] text-[#1C2026] shadow-xs'
-                  : 'text-[#5C626B] hover:text-[#1C2026]'
+                  ? 'bg-white text-[#0F172A] shadow-2xs'
+                  : 'text-[#64748B] hover:text-[#0F172A]'
               }`}
             >
-              <MapTrifold weight="regular" className="h-3.5 w-3.5 text-[#1F487E]" />
-              План этажа
+              <MapTrifold weight="regular" className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
+              <span>План</span>
             </button>
             <button
               type="button"
               onClick={() => setLayoutMode('grid')}
-              className={`flex min-h-[30px] items-center gap-1.5 rounded px-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 layoutMode === 'grid'
-                  ? 'bg-[#F7F6F2] text-[#1C2026] shadow-xs'
-                  : 'text-[#5C626B] hover:text-[#1C2026]'
+                  ? 'bg-white text-[#0F172A] shadow-2xs'
+                  : 'text-[#64748B] hover:text-[#0F172A]'
               }`}
             >
-              <ListBullets weight="regular" className="h-3.5 w-3.5 text-[#1F487E]" />
-              Таблица
+              <ListBullets weight="regular" className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
+              <span>Список</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Main 12-Column Operational Split */}
+      {/* Main Operational Split */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <div className="xl:col-span-8">
           {filteredRooms.length === 0 ? (
-            <div className="rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] px-6 py-12 text-center">
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white px-6 py-12 text-center shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
               {rooms.length === 0 ? (
                 <>
-                  <p className="text-sm font-semibold text-[#1C2026]">
+                  <p className="font-display text-base font-bold text-[#0F172A]">
                     {institutions.length === 0
-                      ? 'Приложение готово к настройке и тестированию'
+                      ? 'Система готова к настройке и тестированию'
                       : 'Аудитории ещё не добавлены'}
                   </p>
-                  <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#5C626B]">
+                  <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#64748B]">
                     {institutions.length === 0
-                      ? 'Начните с создания первого учебного корпуса в разделе «Корпуса и доступ», затем добавьте аудитории, преподавателей и расписание.'
-                      : 'Зарегистрируйте первую аудиторию — для неё автоматически создастся комплект ключа на вахте.'}
+                      ? 'Начните с создания первого учебного корпуса в разделе «Корпуса и доступ», затем добавьте аудитории, сотрудников и расписание.'
+                      : 'Зарегистрируйте первую аудиторию — комплект ключа на вахте создастся автоматически.'}
                   </p>
                   {canManage && (
-                    <div className="mt-4 flex justify-center gap-3">
+                    <div className="mt-5 flex justify-center">
                       {institutions.length === 0 ? (
                         <button
                           type="button"
                           onClick={onOpenAccess}
-                          className="min-h-[34px] rounded-md bg-[#1F487E] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#193B68]"
+                          className="min-h-[42px] rounded-xl bg-[#1D4ED8] px-5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
                         >
-                          Создать корпус
+                          Создать учебный корпус
                         </button>
                       ) : (
                         <button
                           type="button"
                           onClick={onOpenCreateRoom}
-                          className="min-h-[34px] rounded-md bg-[#1F487E] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#193B68]"
+                          className="min-h-[42px] rounded-xl bg-[#1D4ED8] px-5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
                         >
-                          Добавить аудиторию
+                          Добавить первую аудиторию
                         </button>
                       )}
                     </div>
@@ -457,10 +459,10 @@ export const OverviewRoomsView: React.FC<OverviewRoomsViewProps> = ({
                 </>
               ) : (
                 <>
-                  <p className="text-sm font-medium text-[#5C626B]">
-                    По заданным критериям аудитории не найдены.
+                  <p className="text-sm font-medium text-[#64748B]">
+                    По выбранным фильтрам аудитории не найдены.
                   </p>
-                  <div className="mt-4 flex justify-center gap-3">
+                  <div className="mt-4 flex flex-wrap justify-center gap-3">
                     <button
                       type="button"
                       onClick={() => {
@@ -468,7 +470,7 @@ export const OverviewRoomsView: React.FC<OverviewRoomsViewProps> = ({
                         setFloorFilter('all');
                         setStatusFilter('all');
                       }}
-                      className="min-h-[34px] rounded-md border border-[#B8B2A6] bg-[#F7F6F2] px-4 py-1.5 text-xs font-semibold text-[#1C2026] hover:bg-[#EAE7E1]"
+                      className="min-h-[40px] rounded-xl border border-[#CBD5E1] bg-white px-4 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
                     >
                       Сбросить фильтры
                     </button>
@@ -476,7 +478,7 @@ export const OverviewRoomsView: React.FC<OverviewRoomsViewProps> = ({
                       <button
                         type="button"
                         onClick={onOpenCreateRoom}
-                        className="min-h-[34px] rounded-md bg-[#1F487E] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#193B68]"
+                        className="min-h-[40px] rounded-xl bg-[#1D4ED8] px-4 text-xs font-semibold text-white hover:bg-[#1E40AF]"
                       >
                         Добавить аудиторию
                       </button>
@@ -500,84 +502,158 @@ export const OverviewRoomsView: React.FC<OverviewRoomsViewProps> = ({
               onSendReminder={onSendReminder}
             />
           ) : (
-            <div className="overflow-hidden rounded-lg border border-[#D5D0C7] bg-[#F7F6F2]">
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[#D5D0C7] bg-[#EFECE6] text-[#5C626B]">
-                      <th className="px-4 py-3 font-semibold">Аудитория</th>
-                      <th className="px-4 py-3 font-semibold">Корпус и этаж</th>
-                      <th className="px-4 py-3 font-semibold">Ключ</th>
-                      <th className="px-4 py-3 font-semibold">Держатель</th>
-                      <th className="px-4 py-3 text-right font-semibold">Операции</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#D5D0C7]">
-                    {filteredRooms.map((room) => {
-                      const key = keyByRoomId.get(room.id);
-                      const holder = key?.holderId ? userById.get(key.holderId) : undefined;
-                      const inst = instById.get(room.institutionId);
-                      const canAct =
-                        key &&
-                        currentUser.role !== 'technician' &&
-                        (currentUser.role !== 'teacher' ||
-                          key.status === 'available' ||
-                          key.holderId === currentUser.id);
-                      return (
-                        <tr
-                          key={room.id}
-                          onClick={() => onSelectRoom(room)}
-                          className="cursor-pointer transition-colors hover:bg-[#EAE7E1]/60"
-                        >
-                          <td className="px-4 py-3">
-                            <span className="font-mono text-sm font-semibold text-[#1F487E]">
+            <>
+              {/* Mobile Card List */}
+              <div className="space-y-3 md:hidden">
+                {filteredRooms.map((room) => {
+                  const key = keyByRoomId.get(room.id);
+                  const holder = key?.holderId ? userById.get(key.holderId) : undefined;
+                  const inst = instById.get(room.institutionId);
+                  const canAct =
+                    key &&
+                    currentUser.role !== 'technician' &&
+                    (currentUser.role !== 'teacher' ||
+                      key.status === 'available' ||
+                      key.holderId === currentUser.id);
+
+                  return (
+                    <div
+                      key={room.id}
+                      onClick={() => onSelectRoom(room)}
+                      className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-base font-bold text-[#1D4ED8] tabular-nums">
                               {room.number}
-                            </span>{' '}
-                            <span className="font-semibold text-[#1C2026]">{room.name}</span>
-                          </td>
-                          <td className="px-4 py-3 text-[#5C626B]">
-                            {inst?.shortName} · {room.floor} эт.
-                          </td>
-                          <td className="px-4 py-3 font-mono font-semibold text-[#1C2026]">
-                            {key?.code || '—'}
-                          </td>
-                          <td className="px-4 py-3 text-[#1C2026]">
-                            {holder ? holder.fullName : 'На вахте'}
-                          </td>
-                          <td
-                            className="px-4 py-3 text-right"
-                            onClick={(e) => e.stopPropagation()}
+                            </span>
+                            <span className="truncate font-display text-sm font-bold text-[#0F172A]">
+                              {room.name}
+                            </span>
+                          </div>
+                          <div className="mt-1 text-xs text-[#64748B]">
+                            {inst?.shortName} · {room.floor} эт. · {room.type}
+                          </div>
+                        </div>
+                        <span className="shrink-0 font-mono text-xs font-semibold text-[#475569]">
+                          {key?.code || '—'}
+                        </span>
+                      </div>
+
+                      <div
+                        className="mt-3 flex items-center justify-between gap-2 border-t border-[#F1F5F9] pt-3"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <span className="truncate text-xs font-medium text-[#475569]">
+                          {holder ? holder.fullName : 'Ключ на вахте'}
+                        </span>
+                        {canAct && key && key.status === 'available' && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenKeyAction('issue', key)}
+                            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3.5 text-xs font-semibold text-white"
                           >
-                            {canAct && key && key.status === 'available' && (
-                              <button
-                                type="button"
-                                onClick={() => onOpenKeyAction('issue', key)}
-                                className="rounded bg-[#1F487E] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#193B68]"
-                              >
-                                {currentUser.role === 'teacher' ? 'Взять' : 'Выдать'}
-                              </button>
-                            )}
-                            {canAct && key && key.status !== 'available' && (
-                              <button
-                                type="button"
-                                onClick={() => onOpenKeyAction('return', key)}
-                                className="rounded border border-[#1E6B4B]/30 bg-[#EAF4EF] px-2.5 py-1 text-[11px] font-semibold text-[#1E6B4B] hover:bg-[#DCECE4]"
-                              >
-                                Принять
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                            <Key weight="regular" className="h-3.5 w-3.5 shrink-0" />
+                            <span>{currentUser.role === 'teacher' ? 'Взять' : 'Выдать'}</span>
+                          </button>
+                        )}
+                        {canAct && key && key.status !== 'available' && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenKeyAction('return', key)}
+                            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#ECFDF5] px-3.5 text-xs font-semibold text-[#0F766E]"
+                          >
+                            <ArrowUUpLeft weight="regular" className="h-3.5 w-3.5 shrink-0" />
+                            <span>Принять</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
+
+              {/* Desktop Table */}
+              <div className="hidden overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] md:block">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]">
+                        <th className="px-4 py-3 font-semibold">Аудитория</th>
+                        <th className="px-4 py-3 font-semibold">Корпус и этаж</th>
+                        <th className="px-4 py-3 font-semibold">Ключ</th>
+                        <th className="px-4 py-3 font-semibold">Держатель</th>
+                        <th className="px-4 py-3 text-right font-semibold">Операции</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F1F5F9]">
+                      {filteredRooms.map((room) => {
+                        const key = keyByRoomId.get(room.id);
+                        const holder = key?.holderId ? userById.get(key.holderId) : undefined;
+                        const inst = instById.get(room.institutionId);
+                        const canAct =
+                          key &&
+                          currentUser.role !== 'technician' &&
+                          (currentUser.role !== 'teacher' ||
+                            key.status === 'available' ||
+                            key.holderId === currentUser.id);
+                        return (
+                          <tr
+                            key={room.id}
+                            onClick={() => onSelectRoom(room)}
+                            className="cursor-pointer transition-colors hover:bg-[#F8FAFC]"
+                          >
+                            <td className="px-4 py-3.5">
+                              <span className="font-mono text-sm font-bold text-[#1D4ED8]">
+                                {room.number}
+                              </span>{' '}
+                              <span className="font-semibold text-[#0F172A]">{room.name}</span>
+                            </td>
+                            <td className="px-4 py-3.5 text-[#64748B]">
+                              {inst?.shortName} · {room.floor} эт.
+                            </td>
+                            <td className="px-4 py-3.5 font-mono font-semibold text-[#0F172A]">
+                              {key?.code || '—'}
+                            </td>
+                            <td className="px-4 py-3.5 text-[#0F172A]">
+                              {holder ? holder.fullName : 'На вахте'}
+                            </td>
+                            <td
+                              className="px-4 py-3.5 text-right"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {canAct && key && key.status === 'available' && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenKeyAction('issue', key)}
+                                  className="rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#1E40AF]"
+                                >
+                                  {currentUser.role === 'teacher' ? 'Взять' : 'Выдать'}
+                                </button>
+                              )}
+                              {canAct && key && key.status !== 'available' && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenKeyAction('return', key)}
+                                  className="rounded-lg bg-[#ECFDF5] px-3 py-1.5 text-[11px] font-semibold text-[#0F766E] hover:bg-[#D1FAE5]"
+                                >
+                                  Принять
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
           )}
         </div>
 
-        {/* Right Rail: Institutional Key Rack & Watch Log */}
+        {/* Right Rail: Key Rack & Watch Log */}
         <div className="space-y-5 xl:col-span-4">
           <KeyRackBoard
             rooms={rooms}
@@ -589,22 +665,22 @@ export const OverviewRoomsView: React.FC<OverviewRoomsViewProps> = ({
             onSelectRoom={onSelectRoom}
           />
 
-          <div className="overflow-hidden rounded-lg border border-[#D5D0C7] bg-[#F7F6F2]">
-            <div className="flex items-center justify-between border-b border-[#D5D0C7] bg-[#EFECE6] px-4 py-2.5">
-              <div className="flex items-center gap-2">
-                <ClipboardText weight="regular" className="h-4 w-4 text-[#1F487E]" />
-                <h3 className="font-display text-sm font-bold text-[#1C2026]">
+          <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <ClipboardText weight="regular" className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
+                <h3 className="truncate font-display text-sm font-bold text-[#0F172A]">
                   Журнал дежурной вахты
                 </h3>
               </div>
-              <span className="font-mono text-[11px] text-[#5C626B] tabular-nums">
+              <span className="shrink-0 font-mono text-[11px] font-medium text-[#64748B] tabular-nums">
                 {recentEvents.length} посл.
               </span>
             </div>
 
-            <div className="divide-y divide-[#D5D0C7]">
+            <div className="divide-y divide-[#F1F5F9]">
               {recentEvents.length === 0 ? (
-                <div className="px-4 py-6 text-center text-xs text-[#5C626B]">
+                <div className="px-4 py-8 text-center text-xs text-[#64748B]">
                   Записей на вахте пока нет.
                 </div>
               ) : (
@@ -616,15 +692,15 @@ export const OverviewRoomsView: React.FC<OverviewRoomsViewProps> = ({
                       type="button"
                       disabled={!room}
                       onClick={() => room && onSelectRoom(room)}
-                      className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-[#EAE7E1]/60 disabled:cursor-default"
+                      className="block w-full px-4 py-3 text-left transition-colors hover:bg-[#F8FAFC] disabled:cursor-default"
                     >
-                      <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span className="truncate font-semibold text-[#1C2026]">{ev.summary}</span>
-                        <span className="shrink-0 font-mono text-[10px] text-[#5C626B] tabular-nums">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="truncate font-semibold text-[#0F172A]">{ev.summary}</span>
+                        <span className="shrink-0 font-mono text-[11px] text-[#64748B] tabular-nums">
                           {formatRelativeMinutes(ev.createdAt)}
                         </span>
                       </div>
-                      <div className="mt-0.5 truncate text-[11px] text-[#5C626B]">{ev.details}</div>
+                      <div className="mt-0.5 truncate text-[11px] text-[#64748B]">{ev.details}</div>
                     </button>
                   );
                 })

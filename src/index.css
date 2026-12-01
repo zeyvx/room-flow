@@ -2,31 +2,32 @@
 
 @layer base {
   :root {
-    --font-display: 'Commissioner', 'Source Sans 3', system-ui, sans-serif;
-    --font-sans: 'Source Sans 3', system-ui, -apple-system, sans-serif;
-    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-display: 'Manrope', 'Onest', system-ui, sans-serif;
+    --font-sans: 'Onest', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-    --bg-stone: #EAE7E1;
-    --bg-limestone: #F7F6F2;
-    --bg-recessed: #E2DFD7;
-    --bg-graphite: #1E242B;
-    --border-hairline: #D5D0C7;
-    --border-strong: #B8B2A6;
-    --ink: #1C2026;
-    --ink-muted: #5C626B;
-    --navy: #1F487E;
-    --brass: #9A6B21;
-    --pine: #1E6B4B;
-    --crimson: #A82828;
+    --bg-canvas: #F4F6F9;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #F8FAFC;
+    --border-hairline: #E2E8F0;
+    --border-strong: #CBD5E1;
+    --ink: #0F172A;
+    --ink-secondary: #475569;
+    --ink-muted: #64748B;
+    --accent: #1D4ED8;
+    --emerald: #0F766E;
+    --amber: #B45309;
+    --crimson: #BE123C;
   }
 
   html {
     font-family: var(--font-sans);
-    background-color: var(--bg-stone);
+    background-color: var(--bg-canvas);
     color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
   }
 
-  h1, h2, h3, .font-display {
+  h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
   }
 
@@ -44,32 +45,35 @@
   text-wrap: balance;
 }
 
-/* Architectural limestone drafting sheet for campus floor plans */
-.blueprint-stone {
-  background-color: #F4F2EC;
+/* Subtle architectural grid for campus floor plans */
+.blueprint-grid {
+  background-color: #F8FAFC;
   background-image:
-    linear-gradient(to right, rgba(30, 36, 43, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(30, 36, 43, 0.05) 1px, transparent 1px);
-  background-size: 32px 32px;
+    radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
-/* Clean institutional scrollbars */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Clean slate scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #E2DFD7;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #B8B2A6;
-  border-radius: 3px;
+  background: #CBD5E1;
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #8B857A;
+  background: #94A3B8;
 }
 
 @media (prefers-reduced-motion: reduce) {

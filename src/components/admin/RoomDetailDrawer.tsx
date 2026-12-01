@@ -104,69 +104,71 @@ export const RoomDetailDrawer: React.FC<RoomDetailDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-[#1E242B]/50">
+    <div className="fixed inset-0 z-40 flex justify-end bg-[#0F172A]/45 backdrop-blur-[2px]">
       <div
-        className="flex h-full w-full max-w-xl flex-col border-l border-[#D5D0C7] bg-[#F7F6F2] text-[#1C2026]"
+        className="flex h-full w-full max-w-xl flex-col border-l border-[#E2E8F0] bg-white text-[#0F172A] shadow-2xl"
         role="dialog"
         aria-modal="true"
       >
-        <div className="flex items-start justify-between border-b border-[#D5D0C7] bg-[#1E242B] px-6 py-4 text-[#F4F2ED]">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#A4ABB5]">
-              <span>{institution?.shortName}</span>
-              <span aria-hidden="true">·</span>
+        <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-4 sm:px-6">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#64748B]">
+              {institution?.shortName && <span>{institution.shortName}</span>}
+              {institution?.shortName && <span aria-hidden="true">·</span>}
               <span>{room.building}</span>
               <span aria-hidden="true">·</span>
               <span className="tabular-nums">{room.floor} этаж</span>
               <span aria-hidden="true">·</span>
               <span>{room.type}</span>
             </div>
-            <h2 className="mt-1 font-display text-lg font-bold text-white">
-              Аудитория <span className="font-mono text-[#C89B4B]">{room.number}</span> — {room.name}
+            <h2 className="mt-1 font-display text-lg font-bold text-[#0F172A]">
+              Аудитория <span className="font-mono text-[#1D4ED8]">{room.number}</span> — {room.name}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-[#A4ABB5] hover:bg-white/10 hover:text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
             aria-label="Закрыть панель"
           >
-            <X weight="regular" className="h-4 w-4" />
+            <X weight="regular" className="h-4 w-4 shrink-0" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-6 overflow-y-auto p-6">
-          <section className="border-b border-[#D5D0C7] pb-6">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[#1C2026]">Состояние ключа</h3>
+        <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
+          <section className="border-b border-[#E2E8F0] pb-6">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-[#0F172A]">Состояние ключа</h3>
               {keyAsset && (
-                <span className="font-mono text-xs font-semibold text-[#1F487E]">{keyAsset.code}</span>
+                <span className="font-mono text-xs font-semibold text-[#1D4ED8]">
+                  {keyAsset.code}
+                </span>
               )}
             </div>
 
             {keyAsset ? (
               <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 p-4">
-                  <div>
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#1C2026]">
+                <div className="flex flex-col gap-3 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
                       {keyAsset.status === 'available' && (
-                        <CheckCircle weight="regular" className="h-4 w-4 text-[#1E6B4B]" />
+                        <CheckCircle weight="duotone" className="h-4 w-4 shrink-0 text-[#059669]" />
                       )}
                       {(keyAsset.status === 'issued' || keyAsset.status === 'transferred') && (
-                        <Key weight="regular" className="h-4 w-4 text-[#9A6B21]" />
+                        <Key weight="duotone" className="h-4 w-4 shrink-0 text-[#D97706]" />
                       )}
                       {keyAsset.status === 'overdue' && (
-                        <WarningOctagon weight="regular" className="h-4 w-4 text-[#A82828]" />
+                        <WarningOctagon weight="duotone" className="h-4 w-4 shrink-0 text-[#DC2626]" />
                       )}
                       <span>{KEY_STATUS_LABELS[keyAsset.status]}</span>
                     </div>
-                    <div className="mt-1 text-xs text-[#5C626B]">
+                    <div className="mt-1 text-xs text-[#64748B]">
                       {holder
                         ? `Держатель: ${holder.fullName} (${holder.telegramHandle})`
                         : 'Находится на вахте корпуса'}
                     </div>
                     {keyAsset.expectedReturnAt && (
-                      <div className="mt-1 font-mono text-xs text-[#5C626B] tabular-nums">
+                      <div className="mt-1 font-mono text-xs text-[#64748B] tabular-nums">
                         Плановый возврат: {formatDateTime(keyAsset.expectedReturnAt)}
                       </div>
                     )}
@@ -178,7 +180,7 @@ export const RoomDetailDrawer: React.FC<RoomDetailDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenKeyAction('issue', keyAsset)}
-                          className="min-h-[34px] rounded-md bg-[#1F487E] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#193B68] whitespace-nowrap"
+                          className="min-h-[40px] rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] whitespace-nowrap"
                         >
                           {currentUser.role === 'teacher' ? 'Взять ключ' : 'Выдать ключ'}
                         </button>
@@ -187,18 +189,21 @@ export const RoomDetailDrawer: React.FC<RoomDetailDrawerProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenKeyAction('transfer', keyAsset)}
-                            className="flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#B8B2A6] bg-[#F7F6F2] px-3 py-1.5 text-xs font-semibold text-[#1C2026] hover:bg-[#EAE7E1] whitespace-nowrap"
+                            className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#F1F5F9] whitespace-nowrap"
                           >
-                            <ArrowsLeftRight weight="regular" className="h-3.5 w-3.5 text-[#1F487E]" />
-                            Передать
+                            <ArrowsLeftRight
+                              weight="regular"
+                              className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]"
+                            />
+                            <span>Передать</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => onOpenKeyAction('return', keyAsset)}
-                            className="flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#1E6B4B]/30 bg-[#EAF4EF] px-3 py-1.5 text-xs font-semibold text-[#1E6B4B] hover:bg-[#DCECE4] whitespace-nowrap"
+                            className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2 text-xs font-semibold text-[#065F46] transition-colors hover:bg-[#D1FAE5] whitespace-nowrap"
                           >
-                            <ArrowUUpLeft weight="regular" className="h-3.5 w-3.5" />
-                            Возврат
+                            <ArrowUUpLeft weight="regular" className="h-3.5 w-3.5 shrink-0" />
+                            <span>Возврат</span>
                           </button>
                         </>
                       )}
@@ -210,33 +215,40 @@ export const RoomDetailDrawer: React.FC<RoomDetailDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => onSendReminder(room, holder)}
-                    className="flex min-h-[36px] w-full items-center justify-center gap-2 rounded-md border border-[#9A6B21]/40 bg-[#F8F1E1] px-4 py-2 text-xs font-semibold text-[#9A6B21] transition-colors hover:bg-[#F2E5C7]"
+                    className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2 text-xs font-semibold text-[#B45309] transition-colors hover:bg-[#FEF3C7]"
                   >
-                    <Bell weight="regular" className="h-3.5 w-3.5" />
-                    Отправить напоминание о возврате ({holder.telegramHandle})
+                    <Bell weight="regular" className="h-4 w-4 shrink-0" />
+                    <span className="truncate">
+                      Отправить напоминание о возврате ({holder.telegramHandle})
+                    </span>
                   </button>
                 )}
               </div>
             ) : (
-              <p className="text-xs text-[#5C626B]">Ключ для данной аудитории не зарегистрирован.</p>
+              <p className="text-xs text-[#64748B]">Ключ для данной аудитории не зарегистрирован.</p>
             )}
           </section>
 
-          <section className="space-y-4 border-b border-[#D5D0C7] pb-6">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[#1C2026]">Эксплуатация и ответственный</h3>
+          <section className="space-y-4 border-b border-[#E2E8F0] pb-6">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-[#0F172A]">Эксплуатация и ответственный</h3>
               <span
-                className={`text-xs font-semibold ${
-                  room.status === 'active' ? 'text-[#1E6B4B]' : 'text-[#A82828]'
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                  room.status === 'active' ? 'text-[#059669]' : 'text-[#DC2626]'
                 }`}
               >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    room.status === 'active' ? 'bg-[#059669]' : 'bg-[#DC2626]'
+                  }`}
+                />
                 {ROOM_STATUS_LABELS[room.status]}
               </span>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[#5C626B]">
+                <label className="mb-1.5 block text-xs font-medium text-[#64748B]">
                   Ответственный преподаватель
                 </label>
                 {canManageRoom ? (
@@ -244,7 +256,7 @@ export const RoomDetailDrawer: React.FC<RoomDetailDrawerProps> = ({
                     value={room.responsibleTeacherId || ''}
                     disabled={saving}
                     onChange={(e) => handleResponsibleChange(e.target.value)}
-                    className="w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-xs text-[#1C2026] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+                    className="min-h-[40px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
                   >
                     <option value="">Не назначен</option>
                     {teachers.map((t) => (
@@ -254,16 +266,22 @@ export const RoomDetailDrawer: React.FC<RoomDetailDrawerProps> = ({
                     ))}
                   </select>
                 ) : (
-                  <div className="text-sm text-[#1C2026]">
-                    {responsible ? `${responsible.fullName} (${responsible.telegramHandle})` : 'Не назначен'}
+                  <div className="text-sm text-[#0F172A]">
+                    {responsible
+                      ? `${responsible.fullName} (${responsible.telegramHandle})`
+                      : 'Не назначен'}
                   </div>
                 )}
               </div>
 
               <div>
-                <div className="mb-1.5 text-xs font-medium text-[#5C626B]">Вместимость и оснащение</div>
-                <div className="text-xs text-[#1C2026]">
-                  <span className="font-mono font-semibold text-[#1F487E] tabular-nums">{room.capacity}</span>{' '}
+                <div className="mb-1.5 text-xs font-medium text-[#64748B]">
+                  Вместимость и оснащение
+                </div>
+                <div className="text-xs leading-relaxed text-[#0F172A]">
+                  <span className="font-mono font-semibold text-[#1D4ED8] tabular-nums">
+                    {room.capacity}
+                  </span>{' '}
                   мест · {room.equipmentSummary.join(', ') || 'Стандартное оснащение'}
                 </div>
               </div>
@@ -274,7 +292,7 @@ export const RoomDetailDrawer: React.FC<RoomDetailDrawerProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={handleStatusToggle}
-                className="min-h-[34px] rounded-md border border-[#B8B2A6] bg-[#F7F6F2] px-3.5 py-1.5 text-xs font-semibold text-[#1C2026] hover:bg-[#EAE7E1]"
+                className="min-h-[40px] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#F1F5F9]"
               >
                 {room.status === 'active'
                   ? 'Перевести аудиторию на обслуживание'
@@ -283,33 +301,33 @@ export const RoomDetailDrawer: React.FC<RoomDetailDrawerProps> = ({
             )}
           </section>
 
-          <section className="border-b border-[#D5D0C7] pb-6">
+          <section className="border-b border-[#E2E8F0] pb-6">
             <div className="mb-3 flex items-center gap-2">
-              <CalendarBlank weight="regular" className="h-4 w-4 text-[#1F487E]" />
-              <h3 className="text-sm font-semibold text-[#1C2026]">Расписание на сегодня</h3>
+              <CalendarBlank weight="duotone" className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
+              <h3 className="text-sm font-semibold text-[#0F172A]">Расписание на сегодня</h3>
             </div>
             {scheduleSlots.length === 0 ? (
-              <p className="text-xs text-[#5C626B]">Занятий на сегодня в этой аудитории нет.</p>
+              <p className="text-xs text-[#64748B]">Занятий на сегодня в этой аудитории нет.</p>
             ) : (
-              <div className="divide-y divide-[#D5D0C7] rounded-md border border-[#D5D0C7] bg-[#EFECE6]/50">
+              <div className="divide-y divide-[#E2E8F0] overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC]">
                 {scheduleSlots.map((slot) => {
                   const teacher = users.find((u) => u.id === slot.teacherId);
                   return (
                     <div
                       key={slot.id}
-                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                      className="flex items-center justify-between gap-3 px-4 py-3 text-xs"
                     >
                       <div className="min-w-0">
-                        <div className="font-semibold text-[#1C2026]">{slot.subject}</div>
-                        <div className="mt-0.5 text-[#5C626B]">
+                        <div className="font-semibold text-[#0F172A]">{slot.subject}</div>
+                        <div className="mt-0.5 text-[#64748B]">
                           {teacher?.fullName || 'Преподаватель'} · группа {slot.groupName}
                         </div>
                       </div>
                       <div className="shrink-0 text-right">
-                        <div className="font-mono font-semibold text-[#1F487E] tabular-nums">
+                        <div className="font-mono font-semibold text-[#1D4ED8] tabular-nums">
                           {slot.startTime}–{slot.endTime}
                         </div>
-                        <div className="mt-0.5 text-[11px] text-[#5C626B]">
+                        <div className="mt-0.5 text-[11px] text-[#64748B]">
                           {slot.slotState === 'active'
                             ? 'Идёт сейчас'
                             : slot.slotState === 'completed'
@@ -325,41 +343,41 @@ export const RoomDetailDrawer: React.FC<RoomDetailDrawerProps> = ({
           </section>
 
           <section>
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Wrench weight="regular" className="h-4 w-4 text-[#1F487E]" />
-                <h3 className="text-sm font-semibold text-[#1C2026]">Заявки в АХЧ</h3>
+                <Wrench weight="duotone" className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
+                <h3 className="text-sm font-semibold text-[#0F172A]">Заявки в АХЧ</h3>
               </div>
               <button
                 type="button"
                 onClick={() => onOpenDefectModal(room.id)}
-                className="text-xs font-semibold text-[#1F487E] hover:underline"
+                className="text-xs font-semibold text-[#1D4ED8] hover:underline"
               >
                 + Оформить заявку
               </button>
             </div>
             {defects.length === 0 ? (
-              <p className="text-xs text-[#5C626B]">Открытых или прошлых заявок нет.</p>
+              <p className="text-xs text-[#64748B]">Открытых или прошлых заявок нет.</p>
             ) : (
               <div className="space-y-2.5">
                 {defects.map((def) => (
                   <div
                     key={def.id}
-                    className="rounded-md border border-[#D5D0C7] bg-[#EFECE6]/50 p-3.5 text-xs"
+                    className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#1C2026]">{def.category}</span>
-                      <span className="text-[#5C626B]">
+                      <span className="font-semibold text-[#0F172A]">{def.category}</span>
+                      <span className="text-[#64748B]">
                         {DEFECT_PRIORITY_LABELS[def.priority]} · {DEFECT_STATUS_LABELS[def.status]}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-[#1C2026]">{def.description}</p>
+                    <p className="mt-1.5 text-[#334155]">{def.description}</p>
                     {def.photoUrl && (
                       <img
                         src={def.photoUrl}
                         alt={def.category}
                         referrerPolicy="no-referrer"
-                        className="mt-2.5 aspect-[4/3] w-full rounded border border-[#D5D0C7] object-cover"
+                        className="mt-2.5 aspect-[4/3] w-full rounded-xl border border-[#E2E8F0] object-cover"
                       />
                     )}
                   </div>

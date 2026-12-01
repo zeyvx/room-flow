@@ -99,18 +99,20 @@ export const RoomCreateModal: React.FC<RoomCreateModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E242B]/55 p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="room-create-title"
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] text-[#1C2026] shadow-xl">
-        <div className="flex items-center justify-between border-b border-[#D5D0C7] bg-[#1E242B] px-6 py-4 text-[#F4F2ED]">
-          <div className="flex items-center gap-3">
-            <Buildings weight="regular" className="h-5 w-5 text-[#C89B4B]" />
+      <div className="pb-safe max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-[#E2E8F0] bg-white text-[#0F172A] shadow-2xl sm:rounded-2xl">
+        <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-4 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]">
+              <Buildings weight="duotone" className="h-4 w-4 shrink-0" />
+            </div>
             <h2
               id="room-create-title"
-              className="font-display text-base font-bold text-white"
+              className="font-display text-base font-bold text-[#0F172A]"
             >
               Регистрация аудитории и ключа
             </h2>
@@ -118,20 +120,20 @@ export const RoomCreateModal: React.FC<RoomCreateModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded text-[#A4ABB5] hover:bg-white/10 hover:text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
             aria-label="Закрыть"
           >
-            <X weight="regular" className="h-4 w-4" />
+            <X weight="regular" className="h-4 w-4 shrink-0" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-6">
+        <form onSubmit={handleSubmit} className="space-y-4 p-5 sm:p-6">
           {institutions.length === 0 ? (
-            <div className="rounded-md border border-[#9A6B21]/35 bg-[#F8F1E1] p-4 text-xs text-[#1C2026]">
-              <p className="font-semibold text-[#9A6B21]">
+            <div className="rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-4 text-xs text-[#0F172A]">
+              <p className="font-semibold text-[#B45309]">
                 Сначала создайте хотя бы один учебный корпус
               </p>
-              <p className="mt-1 leading-relaxed text-[#5C626B]">
+              <p className="mt-1 leading-relaxed text-[#64748B]">
                 Аудитории и ключи привязываются к корпусу. Перейдите в раздел «Корпуса и доступ» и добавьте корпус.
               </p>
               {onGoToAccess && (
@@ -141,7 +143,7 @@ export const RoomCreateModal: React.FC<RoomCreateModalProps> = ({
                     onClose();
                     onGoToAccess();
                   }}
-                  className="mt-3 min-h-[32px] rounded-md bg-[#1F487E] px-3.5 py-1 text-xs font-semibold text-white hover:bg-[#193B68]"
+                  className="mt-3 min-h-[38px] rounded-xl bg-[#1D4ED8] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
                 >
                   Перейти в «Корпуса и доступ»
                 </button>
@@ -151,14 +153,14 @@ export const RoomCreateModal: React.FC<RoomCreateModalProps> = ({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#5C626B]">
+              <label className="mb-1.5 block text-xs font-medium text-[#64748B]">
                 Учебный корпус
               </label>
               <select
                 value={institutionId}
                 onChange={(e) => handleInstChange(e.target.value)}
                 disabled={institutions.length === 0}
-                className="w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-sm text-[#1C2026] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none disabled:opacity-60"
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none disabled:opacity-60"
                 required
               >
                 {institutions.length === 0 ? (
@@ -173,7 +175,7 @@ export const RoomCreateModal: React.FC<RoomCreateModalProps> = ({
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#5C626B]">
+              <label className="mb-1.5 block text-xs font-medium text-[#64748B]">
                 Номер аудитории
               </label>
               <input
@@ -181,69 +183,71 @@ export const RoomCreateModal: React.FC<RoomCreateModalProps> = ({
                 value={number}
                 onChange={(e) => setNumber(e.target.value)}
                 placeholder="Например: 312"
-                className="w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 font-mono text-sm font-semibold text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 font-mono text-sm font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
                 required
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#5C626B]">Наименование</label>
+            <label className="mb-1.5 block text-xs font-medium text-[#64748B]">Наименование</label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Например: Аудитория системного программирования"
-              className="w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-sm text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               required
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#5C626B]">
+              <label className="mb-1.5 block text-xs font-medium text-[#64748B]">
                 Здание / Крыло
               </label>
               <input
                 type="text"
                 value={building}
                 onChange={(e) => setBuilding(e.target.value)}
-                className="w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-sm text-[#1C2026] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               />
             </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#5C626B]">Этаж</label>
-              <input
-                type="number"
-                min={1}
-                max={12}
-                value={floor}
-                onChange={(e) => setFloor(Number(e.target.value))}
-                className="w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 font-mono text-sm font-semibold text-[#1C2026] tabular-nums focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#5C626B]">Мест</label>
-              <input
-                type="number"
-                min={1}
-                max={300}
-                value={capacity}
-                onChange={(e) => setCapacity(Number(e.target.value))}
-                className="w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 font-mono text-sm font-semibold text-[#1C2026] tabular-nums focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
-              />
+            <div className="grid grid-cols-2 gap-3 sm:col-span-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#64748B]">Этаж</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  value={floor}
+                  onChange={(e) => setFloor(Number(e.target.value))}
+                  className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 font-mono text-sm font-semibold text-[#0F172A] tabular-nums focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#64748B]">Мест</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={300}
+                  value={capacity}
+                  onChange={(e) => setCapacity(Number(e.target.value))}
+                  className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 font-mono text-sm font-semibold text-[#0F172A] tabular-nums focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                />
+              </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#5C626B]">
+              <label className="mb-1.5 block text-xs font-medium text-[#64748B]">
                 Тип помещения
               </label>
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value as RoomType)}
-                className="w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-sm text-[#1C2026] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               >
                 {ROOM_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -253,13 +257,13 @@ export const RoomCreateModal: React.FC<RoomCreateModalProps> = ({
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#5C626B]">
+              <label className="mb-1.5 block text-xs font-medium text-[#64748B]">
                 Ответственный преподаватель
               </label>
               <select
                 value={responsibleTeacherId}
                 onChange={(e) => setResponsibleTeacherId(e.target.value)}
-                className="w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-sm text-[#1C2026] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               >
                 <option value="">Не назначен</option>
                 {teachers.map((t) => (
@@ -272,35 +276,35 @@ export const RoomCreateModal: React.FC<RoomCreateModalProps> = ({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#5C626B]">
+            <label className="mb-1.5 block text-xs font-medium text-[#64748B]">
               Оснащение (через запятую)
             </label>
             <input
               type="text"
               value={equipmentText}
               onChange={(e) => setEquipmentText(e.target.value)}
-              className="w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-sm text-[#1C2026] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
             />
           </div>
 
           {error && (
-            <div className="rounded-md border border-[#A82828]/40 bg-[#F9EAEA] px-3 py-2 text-xs font-semibold text-[#A82828]">
+            <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-semibold text-[#B91C1C]">
               {error}
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 border-t border-[#D5D0C7] pt-4">
+          <div className="flex flex-col-reverse gap-2.5 border-t border-[#E2E8F0] pt-4 sm:flex-row sm:items-center sm:justify-end">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[36px] rounded-md border border-[#B8B2A6] bg-[#F7F6F2] px-4 py-1.5 text-sm font-semibold text-[#1C2026] hover:bg-[#EAE7E1] whitespace-nowrap"
+              className="min-h-[44px] rounded-xl border border-[#E2E8F0] bg-white px-4 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC] whitespace-nowrap"
             >
               Отмена
             </button>
             <button
               type="submit"
               disabled={submitting || institutions.length === 0 || !institutionId}
-              className="min-h-[36px] rounded-md bg-[#1F487E] px-5 py-1.5 text-sm font-semibold text-white hover:bg-[#193B68] disabled:opacity-50 whitespace-nowrap"
+              className="min-h-[44px] rounded-xl bg-[#1D4ED8] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-50 whitespace-nowrap"
             >
               {submitting ? 'Сохранение...' : 'Зарегистрировать'}
             </button>

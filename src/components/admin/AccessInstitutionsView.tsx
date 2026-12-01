@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Trash,
   UserPlus,
+  WarningCircle,
 } from '@phosphor-icons/react';
 import type {
   Institution,
@@ -191,9 +192,9 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
   };
 
   const handleCopyMiniAppUrl = async () => {
-    if (!telegramStatus?.miniAppUrl) return;
+    const targetUrl = telegramStatus?.miniAppUrl || `${window.location.origin}/?surface=miniapp`;
     try {
-      await navigator.clipboard.writeText(telegramStatus.miniAppUrl);
+      await navigator.clipboard.writeText(targetUrl);
       setCopiedUrl(true);
       setTimeout(() => setCopiedUrl(false), 2000);
     } catch {
@@ -201,25 +202,35 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
     }
   };
 
+  const miniAppUrlValue =
+    telegramStatus?.miniAppUrl || `${window.location.origin}/?surface=miniapp`;
+
   return (
     <div className="space-y-6">
       {/* Institutions Section */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Buildings weight="regular" className="h-4 w-4 text-[#1F487E]" />
-            <h3 className="font-display text-sm font-bold text-[#1C2026]">
-              Учебные корпуса
-            </h3>
+      <section className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]">
+              <Buildings weight="duotone" className="h-4 w-4 shrink-0" />
+            </div>
+            <div>
+              <h3 className="font-display text-sm font-bold text-[#0F172A]">
+                Учебные корпуса
+              </h3>
+              <p className="text-[11px] text-[#64748B]">
+                Реестр зданий, к которым привязываются аудитории и сотрудники
+              </p>
+            </div>
           </div>
           {isSuperAdmin && (
             <button
               type="button"
               onClick={() => setShowCreate((v) => !v)}
-              className="flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#1F487E] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#193B68] whitespace-nowrap shrink-0"
+              className="flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] whitespace-nowrap"
             >
-              <Plus weight="regular" className="h-3.5 w-3.5" />
-              Добавить корпус
+              <Plus weight="bold" className="h-3.5 w-3.5 shrink-0" />
+              <span>Добавить корпус</span>
             </button>
           )}
         </div>
@@ -227,22 +238,22 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
         {showCreate && isSuperAdmin && (
           <form
             onSubmit={handleCreate}
-            className="grid grid-cols-1 gap-3 rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] p-4 sm:grid-cols-2 lg:grid-cols-5"
+            className="grid grid-cols-1 gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:grid-cols-2 lg:grid-cols-5"
           >
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Полное наименование корпуса"
-              className="rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-xs text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none lg:col-span-2"
+              className="min-h-[42px] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none lg:col-span-2"
               required
             />
             <input
               type="text"
               value={shortName}
               onChange={(e) => setShortName(e.target.value)}
-              placeholder="Краткое название (напр. Корпус №1)"
-              className="rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-xs text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+              placeholder="Кратко (напр. Корпус №1)"
+              className="min-h-[42px] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               required
             />
             <input
@@ -250,7 +261,7 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
               value={building}
               onChange={(e) => setBuilding(e.target.value)}
               placeholder="Здание / Блок"
-              className="rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-xs text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+              className="min-h-[42px] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               required
             />
             <input
@@ -258,7 +269,7 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="Фактический адрес"
-              className="rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-xs text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none sm:col-span-2 lg:col-span-3"
+              className="min-h-[42px] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:col-span-2 lg:col-span-3"
               required
             />
             <input
@@ -268,13 +279,13 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
               value={floorsCount}
               onChange={(e) => setFloorsCount(Number(e.target.value))}
               placeholder="Этажей"
-              className="rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 font-mono text-xs text-[#1C2026] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+              className="min-h-[42px] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 font-mono text-sm text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               required
             />
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-[34px] rounded-md bg-[#1E6B4B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#18573D] disabled:opacity-50"
+              className="min-h-[42px] rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857] disabled:opacity-50"
             >
               {submitting ? 'Сохранение...' : 'Создать корпус'}
             </button>
@@ -282,28 +293,31 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
         )}
 
         {institutions.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-[#B8B2A6] bg-[#F7F6F2] px-6 py-8 text-center">
-            <p className="text-sm font-medium text-[#1C2026]">
-              Учебные корпуса ещё не добавлены.
+          <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white px-6 py-10 text-center">
+            <p className="text-sm font-semibold text-[#0F172A]">
+              Учебные корпуса ещё не добавлены
             </p>
-            <p className="mt-1 text-xs text-[#5C626B]">
-              Заполните форму выше, чтобы создать первый корпус и начать добавлять аудитории.
+            <p className="mt-1 text-xs text-[#64748B]">
+              Создайте первый корпус выше, чтобы начать регистрировать аудитории и ключи.
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
             {institutions.map((inst) => (
-              <div key={inst.id} className="rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] p-5">
-                <div className="flex items-center justify-between text-xs font-medium text-[#5C626B]">
-                  <span>{inst.building}</span>
-                  <span className="rounded border border-[#D5D0C7] bg-[#EFECE6] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1C2026] tabular-nums">
+              <div
+                key={inst.id}
+                className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+              >
+                <div className="flex items-center justify-between text-xs font-medium text-[#64748B]">
+                  <span className="truncate">{inst.building}</span>
+                  <span className="shrink-0 font-mono text-xs font-semibold text-[#1D4ED8] tabular-nums">
                     {inst.floorsCount} эт.
                   </span>
                 </div>
-                <h4 className="mt-2 font-display text-base font-bold text-[#1C2026]">
+                <h4 className="mt-2 font-display text-base font-bold text-[#0F172A]">
                   {inst.name}
                 </h4>
-                <div className="mt-1 text-xs text-[#5C626B]">{inst.address}</div>
+                <div className="mt-1 text-xs text-[#64748B]">{inst.address}</div>
               </div>
             ))}
           </div>
@@ -311,26 +325,33 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
       </section>
 
       {/* Staff & Access Matrix */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] px-4 py-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck weight="regular" className="h-4 w-4 text-[#1F487E]" />
-            <h3 className="font-display text-sm font-bold text-[#1C2026]">
-              Штат сотрудников и права доступа
-            </h3>
+      <section className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]">
+              <ShieldCheck weight="duotone" className="h-4 w-4 shrink-0" />
+            </div>
+            <div>
+              <h3 className="font-display text-sm font-bold text-[#0F172A]">
+                Штат сотрудников и права доступа
+              </h3>
+              <p className="text-[11px] text-[#64748B]">
+                Управление ролями, привязкой Telegram и доступом к корпусам
+              </p>
+            </div>
           </div>
           {isSuperAdmin ? (
             <button
               type="button"
               onClick={() => setShowAddUser((v) => !v)}
-              className="flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#1F487E] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#193B68] whitespace-nowrap shrink-0"
+              className="flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1E293B] whitespace-nowrap"
             >
-              <UserPlus weight="regular" className="h-4 w-4" />
-              Добавить сотрудника
+              <UserPlus weight="bold" className="h-4 w-4 shrink-0" />
+              <span>Добавить сотрудника</span>
             </button>
           ) : (
-            <span className="text-xs text-[#5C626B]">
-              Управление составом и ролями доступно только руководителю
+            <span className="text-xs text-[#64748B]">
+              Управление составом доступно только руководителю
             </span>
           )}
         </div>
@@ -338,7 +359,7 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
         {showAddUser && isSuperAdmin && (
           <form
             onSubmit={handleCreateUser}
-            className="space-y-3 rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] p-4"
+            className="space-y-3.5 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
           >
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <input
@@ -346,15 +367,15 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
                 value={userFullName}
                 onChange={(e) => setUserFullName(e.target.value)}
                 placeholder="ФИО сотрудника"
-                className="rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-xs text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+                className="min-h-[42px] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
                 required
               />
               <input
                 type="email"
                 value={userEmail}
                 onChange={(e) => setUserEmail(e.target.value)}
-                placeholder="Служебный email (напр. ivanov@edu.ru)"
-                className="rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-xs text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+                placeholder="Служебный email (ivanov@edu.ru)"
+                className="min-h-[42px] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
                 required
               />
               <input
@@ -362,19 +383,19 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
                 value={userTelegram}
                 onChange={(e) => setUserTelegram(e.target.value)}
                 placeholder="Telegram (@username)"
-                className="rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 font-mono text-xs text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+                className="min-h-[42px] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 font-mono text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               />
               <input
                 type="text"
                 value={userDepartment}
                 onChange={(e) => setUserDepartment(e.target.value)}
                 placeholder="Кафедра / служба (необязательно)"
-                className="rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-xs text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+                className="min-h-[42px] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               />
               <select
                 value={userRole}
                 onChange={(e) => setUserRole(e.target.value as UserRole)}
-                className="rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-xs font-medium text-[#1C2026] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+                className="min-h-[42px] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm font-medium text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               >
                 {(Object.keys(ROLE_LABELS) as UserRole[]).map((role) => (
                   <option key={role} value={role}>
@@ -386,14 +407,14 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
                 type="password"
                 value={userPassword}
                 onChange={(e) => setUserPassword(e.target.value)}
-                placeholder="Пароль (по умолчанию roomflow2026)"
-                className="rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 text-xs text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+                placeholder="Пароль (по умолч. roomflow2026)"
+                className="min-h-[42px] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               />
             </div>
 
             {institutions.length > 0 && userRole !== 'super_admin' && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-xs font-medium text-[#5C626B]">Доступ к корпусам:</span>
+                <span className="text-xs font-medium text-[#64748B]">Доступ к корпусам:</span>
                 {institutions.map((inst) => {
                   const selected = userInstIds.includes(inst.id);
                   return (
@@ -401,10 +422,10 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
                       key={inst.id}
                       type="button"
                       onClick={() => toggleNewUserInst(inst.id)}
-                      className={`min-h-[28px] rounded border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      className={`min-h-[34px] rounded-lg border px-3 py-1 text-xs font-semibold transition-colors ${
                         selected
-                          ? 'border-[#1F487E] bg-[#E9EFF7] text-[#1F487E]'
-                          : 'border-[#D5D0C7] bg-[#EAE7E1]/60 text-[#5C626B] hover:border-[#B8B2A6]'
+                          ? 'border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]'
+                          : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:border-[#CBD5E1]'
                       }`}
                     >
                       {inst.shortName}
@@ -415,23 +436,23 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
             )}
 
             {userError && (
-              <div className="rounded-md border border-[#A82828]/40 bg-[#F9EAEA] px-3 py-2 text-xs font-semibold text-[#A82828]">
+              <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-semibold text-[#B91C1C]">
                 {userError}
               </div>
             )}
 
-            <div className="flex justify-end gap-2 border-t border-[#D5D0C7] pt-3">
+            <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] pt-3 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={() => setShowAddUser(false)}
-                className="min-h-[34px] rounded-md border border-[#B8B2A6] bg-[#F7F6F2] px-4 py-1.5 text-xs font-semibold text-[#1C2026] hover:bg-[#EAE7E1]"
+                className="min-h-[40px] rounded-xl border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
               >
                 Отмена
               </button>
               <button
                 type="submit"
                 disabled={userSubmitting}
-                className="min-h-[34px] rounded-md bg-[#1E6B4B] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#18573D] disabled:opacity-50"
+                className="min-h-[40px] rounded-xl bg-[#059669] px-5 py-2 text-xs font-semibold text-white hover:bg-[#047857] disabled:opacity-50"
               >
                 {userSubmitting ? 'Сохранение...' : 'Создать профиль'}
               </button>
@@ -439,11 +460,112 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
           </form>
         )}
 
-        <div className="overflow-hidden rounded-lg border border-[#D5D0C7] bg-[#F7F6F2]">
+        {/* Mobile Staff Cards */}
+        <div className="space-y-3 md:hidden">
+          {users.map((u) => (
+            <div
+              key={u.id}
+              className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="truncate font-display text-sm font-bold text-[#0F172A]">
+                    {u.fullName}
+                  </div>
+                  <div className="mt-0.5 text-xs text-[#64748B]">
+                    {u.department || 'Администрация'}
+                  </div>
+                </div>
+                {isSuperAdmin && u.id !== currentUser.id ? (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteUser(u.id)}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                    aria-label="Удалить сотрудника"
+                  >
+                    <Trash weight="regular" className="h-4 w-4 shrink-0" />
+                  </button>
+                ) : (
+                  <span className="shrink-0 text-[11px] font-medium text-[#94A3B8]">
+                    {u.id === currentUser.id ? 'Текущий' : ''}
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                <span className="font-mono font-semibold text-[#1D4ED8]">{u.telegramHandle}</span>
+                {u.telegramLinked && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#059669]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
+                    Бот привязан
+                  </span>
+                )}
+                <span className="truncate text-[#64748B]">{u.email}</span>
+              </div>
+
+              <div className="mt-3 space-y-2.5 border-t border-[#E2E8F0] pt-3">
+                <div>
+                  <div className="mb-1 text-[11px] font-medium text-[#64748B]">Роль</div>
+                  {isSuperAdmin && u.id !== currentUser.id ? (
+                    <select
+                      value={u.role}
+                      onChange={(e) =>
+                        onUpdateUserRole(u.id, { role: e.target.value as UserRole })
+                      }
+                      className="min-h-[40px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                    >
+                      {(Object.keys(ROLE_LABELS) as UserRole[]).map((role) => (
+                        <option key={role} value={role}>
+                          {ROLE_LABELS[role]}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="text-xs font-semibold text-[#0F172A]">
+                      {ROLE_LABELS[u.role]}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <div className="mb-1 text-[11px] font-medium text-[#64748B]">Корпуса</div>
+                  {institutions.length === 0 ? (
+                    <span className="text-xs text-[#94A3B8]">Корпуса ещё не созданы</span>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {institutions.map((inst) => {
+                        const enabled =
+                          u.role === 'super_admin' || u.institutionIds.includes(inst.id);
+                        return (
+                          <button
+                            key={inst.id}
+                            type="button"
+                            disabled={!isSuperAdmin || u.role === 'super_admin'}
+                            onClick={() => toggleUserInst(u, inst.id)}
+                            className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                              enabled
+                                ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]'
+                                : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]'
+                            }`}
+                          >
+                            {inst.shortName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Staff Table */}
+        <div className="hidden overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] md:block">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#D5D0C7] bg-[#EFECE6] text-[#5C626B]">
+                <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]">
                   <th className="px-4 py-3 font-semibold">Сотрудник</th>
                   <th className="px-4 py-3 font-semibold">Контакты</th>
                   <th className="px-4 py-3 font-semibold">Роль в системе</th>
@@ -451,23 +573,26 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
                   {isSuperAdmin && <th className="px-4 py-3 text-right font-semibold">Действие</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#D5D0C7]">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {users.map((u) => (
-                  <tr key={u.id} className="transition-colors hover:bg-[#EAE7E1]/50">
+                  <tr key={u.id} className="transition-colors hover:bg-[#F8FAFC]">
                     <td className="px-4 py-3.5 align-top">
-                      <div className="font-semibold text-[#1C2026]">{u.fullName}</div>
-                      <div className="mt-0.5 text-[11px] text-[#5C626B]">{u.department}</div>
+                      <div className="font-semibold text-[#0F172A]">{u.fullName}</div>
+                      <div className="mt-0.5 text-[11px] text-[#64748B]">{u.department}</div>
                     </td>
                     <td className="px-4 py-3.5 align-top">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-semibold text-[#1F487E]">{u.telegramHandle}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-semibold text-[#1D4ED8]">
+                          {u.telegramHandle}
+                        </span>
                         {u.telegramLinked && (
-                          <span className="rounded border border-[#1E6B4B]/30 bg-[#EAF4EF] px-1.5 py-0.5 text-[10px] font-semibold text-[#1E6B4B]">
-                            Бот привязан
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#059669]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
+                            Привязан
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 text-[11px] text-[#5C626B]">{u.email}</div>
+                      <div className="mt-0.5 text-[11px] text-[#64748B]">{u.email}</div>
                     </td>
                     <td className="px-4 py-3.5 align-top">
                       {isSuperAdmin && u.id !== currentUser.id ? (
@@ -476,7 +601,7 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
                           onChange={(e) =>
                             onUpdateUserRole(u.id, { role: e.target.value as UserRole })
                           }
-                          className="rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-2.5 py-1.5 text-xs font-medium text-[#1C2026] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+                          className="min-h-[34px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
                         >
                           {(Object.keys(ROLE_LABELS) as UserRole[]).map((role) => (
                             <option key={role} value={role}>
@@ -485,12 +610,12 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
                           ))}
                         </select>
                       ) : (
-                        <span className="font-semibold text-[#1C2026]">{ROLE_LABELS[u.role]}</span>
+                        <span className="font-semibold text-[#0F172A]">{ROLE_LABELS[u.role]}</span>
                       )}
                     </td>
                     <td className="px-4 py-3.5 align-top">
                       {institutions.length === 0 ? (
-                        <span className="text-[#8B857A]">Корпуса ещё не созданы</span>
+                        <span className="text-[#94A3B8]">Корпуса ещё не созданы</span>
                       ) : (
                         <div className="flex flex-wrap gap-1.5">
                           {institutions.map((inst) => {
@@ -502,10 +627,10 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
                                 type="button"
                                 disabled={!isSuperAdmin || u.role === 'super_admin'}
                                 onClick={() => toggleUserInst(u, inst.id)}
-                                className={`min-h-[28px] rounded border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                                className={`min-h-[28px] rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                                   enabled
-                                    ? 'border-[#1F487E]/40 bg-[#E9EFF7] text-[#1F487E]'
-                                    : 'border-[#D5D0C7] bg-[#EAE7E1]/60 text-[#5C626B] hover:border-[#B8B2A6]'
+                                    ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]'
+                                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:border-[#CBD5E1]'
                                 }`}
                               >
                                 {inst.shortName}
@@ -521,13 +646,13 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onDeleteUser(u.id)}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#D5D0C7] bg-[#F7F6F2] text-[#5C626B] hover:border-[#A82828]/50 hover:bg-[#F9EAEA] hover:text-[#A82828]"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#64748B] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
                             aria-label="Удалить сотрудника"
                           >
-                            <Trash weight="regular" className="h-3.5 w-3.5" />
+                            <Trash weight="regular" className="h-4 w-4 shrink-0" />
                           </button>
                         ) : (
-                          <span className="text-[11px] text-[#8B857A]">Вы</span>
+                          <span className="text-[11px] text-[#94A3B8]">Вы</span>
                         )}
                       </td>
                     )}
@@ -539,82 +664,98 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
         </div>
       </section>
 
-      {/* Telegram Mini App Bot Integration */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] px-4 py-3">
-          <div className="flex items-center gap-2">
-            <PaperPlaneTilt weight="regular" className="h-4 w-4 text-[#1F487E]" />
-            <h3 className="font-display text-sm font-bold text-[#1C2026]">
-              Telegram-бот и Mini App
-            </h3>
+      {/* Telegram Mini App Python Bot Integration */}
+      <section className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]">
+              <PaperPlaneTilt weight="duotone" className="h-4 w-4 shrink-0" />
+            </div>
+            <div>
+              <h3 className="font-display text-sm font-bold text-[#0F172A]">
+                Python Telegram-бот и Mini App
+              </h3>
+              <p className="text-[11px] text-[#64748B]">
+                Обработка команд (/start, /keys, /rooms) и WebApp через Python-сервис
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            {telegramStatus?.connected ? (
-              <span className="rounded border border-[#1E6B4B]/30 bg-[#EAF4EF] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#1E6B4B]">
-                Активен {telegramStatus.botUsername} ({telegramStatus.mode})
-              </span>
-            ) : (
-              <span className="rounded border border-[#D5D0C7] bg-[#EFECE6] px-2.5 py-1 text-[11px] font-semibold text-[#5C626B]">
-                Ожидает подключения токена
-              </span>
-            )}
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  telegramStatus?.connected ? 'bg-[#059669]' : 'bg-[#94A3B8]'
+                }`}
+              />
+              {telegramStatus?.connected ? (
+                <span className="font-mono text-[#059669]">
+                  {telegramStatus.botUsername} · {telegramStatus.mode}
+                </span>
+              ) : (
+                <span className="text-[#64748B]">Ожидает подключения токена</span>
+              )}
+            </span>
             <button
               type="button"
               onClick={onOpenMiniAppSurface}
-              className="flex min-h-[30px] items-center gap-1.5 rounded-md border border-[#D5D0C7] bg-[#EFECE6] px-3 py-1 text-xs font-semibold text-[#1C2026] hover:bg-[#EAE7E1]"
+              className="flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#F1F5F9] whitespace-nowrap"
             >
-              <DeviceMobile weight="regular" className="h-3.5 w-3.5 text-[#1F487E]" />
-              Открыть Mini App
+              <DeviceMobile weight="regular" className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
+              <span>Открыть Mini App</span>
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] p-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] lg:grid-cols-2">
           <div className="space-y-3">
-            <div className="text-xs font-semibold text-[#1C2026]">
+            <div className="text-xs font-semibold text-[#0F172A]">
               URL веб-приложения для Telegram (@BotFather)
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <input
                 type="text"
                 readOnly
-                value={telegramStatus?.miniAppUrl || `${window.location.origin}/?surface=miniapp`}
-                className="w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 font-mono text-xs text-[#1C2026] focus:outline-none"
+                value={miniAppUrlValue}
+                className="min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 font-mono text-xs text-[#0F172A] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => void handleCopyMiniAppUrl()}
-                className="flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-md border border-[#B8B2A6] bg-[#F7F6F2] px-3 text-xs font-semibold text-[#1C2026] hover:bg-[#EAE7E1]"
+                className="flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC] whitespace-nowrap"
               >
                 {copiedUrl ? (
                   <>
-                    <Check weight="bold" className="h-3.5 w-3.5 text-[#1E6B4B]" />
-                    Скопировано
+                    <Check weight="bold" className="h-4 w-4 shrink-0 text-[#059669]" />
+                    <span>Скопировано</span>
                   </>
                 ) : (
                   <>
-                    <Copy weight="regular" className="h-3.5 w-3.5 text-[#1F487E]" />
-                    Копировать
+                    <Copy weight="regular" className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
+                    <span>Копировать</span>
                   </>
                 )}
               </button>
             </div>
-            <ol className="list-inside list-decimal space-y-1 text-xs leading-relaxed text-[#5C626B]">
-              <li>Создайте бота в Telegram через @BotFather (команда /newbot) и получите токен.</li>
-              <li>Подключите токен в форме справа (или задайте секрет TELEGRAM_BOT_TOKEN).</li>
-              <li>Бот автоматически настроит кнопку меню RoomFlow и команды /start, /keys, /rooms.</li>
+            <ol className="list-inside list-decimal space-y-1.5 text-xs leading-relaxed text-[#64748B]">
+              <li>Создайте бота в Telegram через @BotFather (/newbot) и скопируйте токен.</li>
+              <li>Подключите токен справа — Python-служба запустит long-polling или webhook автоматически.</li>
+              <li>Кнопка запуска Mini App и команды /start, /keys, /rooms, /help настроятся сразу.</li>
             </ol>
           </div>
 
           {isSuperAdmin ? (
-            <div className="space-y-3 border-t border-[#D5D0C7] pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
-              <div className="text-xs font-semibold text-[#1C2026]">
-                Подключение бота к серверу
+            <div className="space-y-3 border-t border-[#E2E8F0] pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+              <div className="text-xs font-semibold text-[#0F172A]">
+                Подключение токена к Python-боту
               </div>
               {telegramStatus?.source === 'env' ? (
-                <div className="rounded-md border border-[#1E6B4B]/30 bg-[#EAF4EF] p-3 text-xs text-[#1E6B4B]">
-                  Бот подключён через переменную окружения сервера TELEGRAM_BOT_TOKEN (
-                  <span className="font-mono font-semibold">{telegramStatus.botUsername || '...'}</span>).
+                <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3.5 text-xs text-[#065F46]">
+                  Бот запущен через переменную окружения сервера TELEGRAM_BOT_TOKEN (
+                  <span className="font-mono font-semibold">
+                    {telegramStatus.botUsername || '...'}
+                  </span>
+                  ).
                 </div>
               ) : (
                 <form onSubmit={handleConnectBot} className="space-y-2.5">
@@ -623,14 +764,14 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
                     value={botTokenInput}
                     onChange={(e) => setBotTokenInput(e.target.value)}
                     placeholder="Вставьте токен от @BotFather (123456:ABC...)"
-                    className="w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 py-2 font-mono text-xs text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+                    className="min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 font-mono text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
                     required
                   />
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="submit"
                       disabled={botBusy}
-                      className="min-h-[34px] rounded-md bg-[#1F487E] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#193B68] disabled:opacity-50"
+                      className="min-h-[40px] rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-50"
                     >
                       {botBusy ? 'Подключение...' : 'Подключить бота'}
                     </button>
@@ -639,7 +780,7 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
                         type="button"
                         disabled={botBusy}
                         onClick={() => void handleDisconnectBot()}
-                        className="min-h-[34px] rounded-md border border-[#A82828]/40 bg-[#F9EAEA] px-3.5 py-1.5 text-xs font-semibold text-[#A82828] hover:bg-[#F4DADA]"
+                        className="min-h-[40px] rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2 text-xs font-semibold text-[#B91C1C] transition-colors hover:bg-[#FEE2E2]"
                       >
                         Отключить
                       </button>
@@ -649,13 +790,13 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
               )}
 
               {(botError || telegramStatus?.lastError) && (
-                <div className="rounded-md border border-[#A82828]/40 bg-[#F9EAEA] px-3 py-2 text-xs font-semibold text-[#A82828]">
+                <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-semibold text-[#B91C1C]">
                   {botError || telegramStatus?.lastError}
                 </div>
               )}
             </div>
           ) : (
-            <div className="text-xs text-[#5C626B]">
+            <div className="flex items-center text-xs text-[#64748B]">
               Подключение токена Telegram-бота доступно только администратору системы.
             </div>
           )}
@@ -664,13 +805,14 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
 
       {/* Reset Database for Testing */}
       {isSuperAdmin && (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] px-4 py-3">
-          <div>
-            <div className="text-xs font-semibold text-[#1C2026]">
-              Очистка тестовых данных
-            </div>
-            <div className="text-[11px] text-[#5C626B]">
-              Удалить все корпуса, аудитории, ключи, расписание, заявки и созданных сотрудников для повторного тестирования с нуля.
+        <section className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:flex-row sm:items-center">
+          <div className="flex items-start gap-2.5">
+            <WarningCircle weight="regular" className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
+            <div>
+              <div className="text-xs font-semibold text-[#0F172A]">Очистка тестовых данных</div>
+              <div className="mt-0.5 text-[11px] text-[#64748B]">
+                Удалить все корпуса, аудитории, ключи, расписание, заявки и созданных сотрудников для повторного теста с нуля.
+              </div>
             </div>
           </div>
 
@@ -678,16 +820,16 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="min-h-[32px] rounded-md border border-[#A82828]/40 bg-[#F9EAEA] px-3.5 py-1.5 text-xs font-semibold text-[#A82828] hover:bg-[#F4DADA]"
+              className="min-h-[40px] shrink-0 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2 text-xs font-semibold text-[#B91C1C] transition-colors hover:bg-[#FEE2E2] whitespace-nowrap"
             >
               Очистить приложение
             </button>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="min-h-[32px] rounded-md border border-[#B8B2A6] bg-[#F7F6F2] px-3 py-1 text-xs font-semibold text-[#1C2026]"
+                className="min-h-[40px] rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
               >
                 Отмена
               </button>
@@ -695,7 +837,7 @@ export const AccessInstitutionsView: React.FC<AccessInstitutionsViewProps> = ({
                 type="button"
                 disabled={resetting}
                 onClick={handleResetConfirm}
-                className="min-h-[32px] rounded-md bg-[#A82828] px-3.5 py-1 text-xs font-semibold text-white hover:bg-[#8E2020] disabled:opacity-50"
+                className="min-h-[40px] rounded-xl bg-[#DC2626] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B91C1C] disabled:opacity-50"
               >
                 {resetting ? 'Очистка...' : 'Подтвердить очистку'}
               </button>

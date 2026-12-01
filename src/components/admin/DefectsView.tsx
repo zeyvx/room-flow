@@ -73,8 +73,8 @@ export const DefectsView: React.FC<DefectsViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] p-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-1 overflow-x-auto pb-0.5 sm:pb-0">
           {(
             [
               { id: 'all', label: 'Все заявки' },
@@ -87,10 +87,10 @@ export const DefectsView: React.FC<DefectsViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setStatusFilter(tab.id)}
-              className={`min-h-[32px] rounded px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[36px] shrink-0 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                 statusFilter === tab.id
-                  ? 'bg-[#1E242B] text-white'
-                  : 'text-[#5C626B] hover:bg-[#EAE7E1] hover:text-[#1C2026]'
+                  ? 'bg-[#0F172A] text-white'
+                  : 'text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
               }`}
             >
               {tab.label}
@@ -101,16 +101,16 @@ export const DefectsView: React.FC<DefectsViewProps> = ({
         <button
           type="button"
           onClick={onOpenCreateDefect}
-          className="flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#1F487E] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#193B68] whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3.5 text-xs font-semibold text-white hover:bg-[#1E40AF] whitespace-nowrap"
         >
-          <Plus weight="regular" className="h-4 w-4" />
-          Оформить заявку
+          <Plus weight="bold" className="h-4 w-4 shrink-0" />
+          <span>Оформить заявку</span>
         </button>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] px-6 py-12 text-center">
-          <p className="text-sm text-[#5C626B]">Заявок с выбранным статусом не найдено.</p>
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white px-6 py-12 text-center shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <p className="text-sm text-[#64748B]">Заявок с выбранным статусом не найдено.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -124,29 +124,29 @@ export const DefectsView: React.FC<DefectsViewProps> = ({
             return (
               <div
                 key={defect.id}
-                className="flex flex-col justify-between overflow-hidden rounded-lg border border-[#D5D0C7] bg-[#F7F6F2]"
+                className="flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
               >
                 <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D5D0C7] bg-[#EFECE6] px-5 py-2.5 text-xs">
-                    <div className="font-medium text-[#1C2026]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] px-5 py-3 text-xs">
+                    <div className="min-w-0 font-medium text-[#475569]">
                       <span>{inst?.shortName}</span>
-                      <span className="mx-1.5 text-[#8B857A]" aria-hidden="true">·</span>
-                      <span className="font-mono font-semibold text-[#1F487E]">
+                      <span className="mx-1.5 text-[#CBD5E1]" aria-hidden="true">·</span>
+                      <span className="font-mono font-bold text-[#1D4ED8]">
                         Ауд. {room?.number}
                       </span>
-                      <span className="mx-1.5 text-[#8B857A]" aria-hidden="true">·</span>
-                      <span className="font-mono text-[#5C626B] tabular-nums">
+                      <span className="mx-1.5 text-[#CBD5E1]" aria-hidden="true">·</span>
+                      <span className="font-mono text-[#64748B] tabular-nums">
                         {formatDateTime(defect.createdAt)}
                       </span>
                     </div>
 
                     <span
-                      className={`rounded border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                      className={`shrink-0 font-mono text-[11px] font-bold uppercase ${
                         defect.priority === 'critical'
-                          ? 'border-[#A82828] bg-[#A82828] text-white'
+                          ? 'text-[#BE123C]'
                           : defect.priority === 'high'
-                            ? 'border-[#9A6B21]/40 bg-[#F8F1E1] text-[#9A6B21]'
-                            : 'border-[#D5D0C7] bg-[#F7F6F2] text-[#5C626B]'
+                            ? 'text-[#B45309]'
+                            : 'text-[#64748B]'
                       }`}
                     >
                       {DEFECT_PRIORITY_LABELS[defect.priority]}
@@ -155,28 +155,28 @@ export const DefectsView: React.FC<DefectsViewProps> = ({
 
                   <div className="p-5">
                     <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-display text-base font-bold text-[#1C2026]">
+                      <h3 className="font-display text-base font-bold text-[#0F172A]">
                         {defect.category} — {room?.name}
                       </h3>
                       <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold">
                         {defect.status === 'resolved' ? (
                           <>
-                            <CheckCircle weight="regular" className="h-4 w-4 text-[#1E6B4B]" />
-                            <span className="text-[#1E6B4B]">
+                            <CheckCircle weight="regular" className="h-4 w-4 shrink-0 text-[#0F766E]" />
+                            <span className="text-[#0F766E]">
                               {DEFECT_STATUS_LABELS[defect.status]}
                             </span>
                           </>
                         ) : defect.status === 'in_progress' ? (
                           <>
-                            <ClockCountdown weight="regular" className="h-4 w-4 text-[#9A6B21]" />
-                            <span className="text-[#9A6B21]">
+                            <ClockCountdown weight="regular" className="h-4 w-4 shrink-0 text-[#B45309]" />
+                            <span className="text-[#B45309]">
                               {DEFECT_STATUS_LABELS[defect.status]}
                             </span>
                           </>
                         ) : (
                           <>
-                            <Wrench weight="regular" className="h-4 w-4 text-[#A82828]" />
-                            <span className="text-[#A82828]">
+                            <Wrench weight="regular" className="h-4 w-4 shrink-0 text-[#BE123C]" />
+                            <span className="text-[#BE123C]">
                               {DEFECT_STATUS_LABELS[defect.status]}
                             </span>
                           </>
@@ -184,7 +184,7 @@ export const DefectsView: React.FC<DefectsViewProps> = ({
                       </span>
                     </div>
 
-                    <p className="mt-2 text-sm leading-relaxed text-[#1C2026]">
+                    <p className="mt-2 text-sm leading-relaxed text-[#334155]">
                       {defect.description}
                     </p>
 
@@ -194,7 +194,7 @@ export const DefectsView: React.FC<DefectsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setLightboxUrl(defect.photoUrl)}
-                            className="group relative block w-full overflow-hidden rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 p-1"
+                            className="group relative block w-full overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1"
                           >
                             <img
                               src={defect.photoUrl}
@@ -203,12 +203,12 @@ export const DefectsView: React.FC<DefectsViewProps> = ({
                               onError={() =>
                                 setFailedImages((prev) => ({ ...prev, [defect.id]: true }))
                               }
-                              className="aspect-[4/3] w-full rounded object-cover transition-opacity group-hover:opacity-90"
+                              className="aspect-[4/3] w-full rounded-lg object-cover transition-opacity group-hover:opacity-90"
                             />
                           </button>
                         ) : (
-                          <div className="flex aspect-[4/3] w-full flex-col items-center justify-center rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 text-[#5C626B]">
-                            <Camera weight="regular" className="h-7 w-7 text-[#5C626B]" />
+                          <div className="flex aspect-[4/3] w-full flex-col items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]">
+                            <Camera weight="regular" className="h-7 w-7 text-[#94A3B8]" />
                             <span className="mt-2 text-xs font-medium">
                               {defect.category} · ауд. {room?.number}
                             </span>
@@ -217,21 +217,21 @@ export const DefectsView: React.FC<DefectsViewProps> = ({
                       </div>
                     )}
 
-                    <div className="mt-4 space-y-1 text-xs text-[#5C626B]">
+                    <div className="mt-4 space-y-1 text-xs text-[#64748B]">
                       <div>
                         Заявитель:{' '}
-                        <span className="font-semibold text-[#1C2026]">
+                        <span className="font-semibold text-[#0F172A]">
                           {reporter?.fullName || '—'}
                         </span>
                       </div>
                       <div>
                         Исполнитель:{' '}
-                        <span className="font-semibold text-[#1C2026]">
+                        <span className="font-semibold text-[#0F172A]">
                           {assignee ? assignee.fullName : 'Не назначен'}
                         </span>
                       </div>
                       {defect.resolutionNote && (
-                        <div className="pt-1 font-medium text-[#1C2026]">
+                        <div className="pt-1 font-medium text-[#0F172A]">
                           Заключение АХЧ: {defect.resolutionNote}
                         </div>
                       )}
@@ -240,15 +240,15 @@ export const DefectsView: React.FC<DefectsViewProps> = ({
                 </div>
 
                 {canResolve && defect.status !== 'resolved' && (
-                  <div className="space-y-3 border-t border-[#D5D0C7] bg-[#EFECE6]/60 px-5 py-4">
+                  <div className="space-y-3 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-4">
                     <input
                       type="text"
                       value={notesById[defect.id] ?? defect.resolutionNote ?? ''}
                       onChange={(e) =>
                         setNotesById((prev) => ({ ...prev, [defect.id]: e.target.value }))
                       }
-                      placeholder="Комментарий о выполненном ремонте или заказе комплектующих..."
-                      className="w-full rounded-md border border-[#D5D0C7] bg-[#F7F6F2] px-3 py-2 text-xs text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:outline-none"
+                      placeholder="Комментарий о выполненном ремонте..."
+                      className="min-h-[40px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:outline-none"
                     />
                     <div className="flex flex-wrap justify-end gap-2">
                       {defect.status === 'open' && (
@@ -256,7 +256,7 @@ export const DefectsView: React.FC<DefectsViewProps> = ({
                           type="button"
                           disabled={busyId === defect.id}
                           onClick={() => handleTransition(defect, 'in_progress')}
-                          className="min-h-[32px] rounded-md border border-[#9A6B21]/40 bg-[#F8F1E1] px-3.5 py-1 text-xs font-semibold text-[#9A6B21] hover:bg-[#F2E5C7] disabled:opacity-50"
+                          className="min-h-[38px] rounded-xl bg-[#FFFBEB] px-3.5 text-xs font-semibold text-[#B45309] hover:bg-[#FEF3C7] disabled:opacity-50"
                         >
                           Принять в работу
                         </button>
@@ -265,7 +265,7 @@ export const DefectsView: React.FC<DefectsViewProps> = ({
                         type="button"
                         disabled={busyId === defect.id}
                         onClick={() => handleTransition(defect, 'resolved')}
-                        className="min-h-[32px] rounded-md bg-[#1E6B4B] px-3.5 py-1 text-xs font-semibold text-white hover:bg-[#18573D] disabled:opacity-50"
+                        className="min-h-[38px] rounded-xl bg-[#0F766E] px-4 text-xs font-semibold text-white hover:bg-[#0D9488] disabled:opacity-50"
                       >
                         Отметить устранённой
                       </button>
@@ -280,7 +280,7 @@ export const DefectsView: React.FC<DefectsViewProps> = ({
 
       {lightboxUrl && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E242B]/85 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/85 p-4"
           onClick={() => setLightboxUrl(null)}
           role="dialog"
           aria-modal="true"
@@ -288,16 +288,16 @@ export const DefectsView: React.FC<DefectsViewProps> = ({
           <button
             type="button"
             onClick={() => setLightboxUrl(null)}
-            className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-md border border-[#D5D0C7]/30 bg-[#1E242B] text-[#F4F2ED] hover:bg-white/10"
+            className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20"
             aria-label="Закрыть просмотр"
           >
-            <X weight="regular" className="h-5 w-5" />
+            <X weight="bold" className="h-5 w-5" />
           </button>
           <img
             src={lightboxUrl}
             alt="Фотофиксация неисправности"
             referrerPolicy="no-referrer"
-            className="max-h-[85vh] max-w-4xl rounded-lg border border-[#D5D0C7]/40 object-contain"
+            className="max-h-[85vh] max-w-full rounded-2xl object-contain sm:max-w-4xl"
           />
         </div>
       )}

@@ -64,8 +64,8 @@ export const KeysConsoleView: React.FC<KeysConsoleViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] p-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-1 overflow-x-auto pb-0.5 sm:pb-0">
           {(
             [
               { id: 'all', label: 'Все ключи' },
@@ -79,10 +79,10 @@ export const KeysConsoleView: React.FC<KeysConsoleViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setStatusFilter(tab.id)}
-              className={`min-h-[32px] rounded px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[36px] shrink-0 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                 statusFilter === tab.id
-                  ? 'bg-[#1E242B] text-white'
-                  : 'text-[#5C626B] hover:bg-[#EAE7E1] hover:text-[#1C2026]'
+                  ? 'bg-[#0F172A] text-white'
+                  : 'text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
               }`}
             >
               {tab.label}
@@ -93,189 +93,326 @@ export const KeysConsoleView: React.FC<KeysConsoleViewProps> = ({
         <div className="relative w-full sm:w-72">
           <MagnifyingGlass
             weight="regular"
-            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#8B857A]"
+            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
           />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Код ключа, аудитория, держатель..."
-            className="min-h-[34px] w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 pr-3 pl-9 text-xs text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+            placeholder="Код ключа, аудитория, ФИО..."
+            className="min-h-[40px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] pr-3 pl-9 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
           />
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-[#D5D0C7] bg-[#F7F6F2]">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b border-[#D5D0C7] bg-[#EFECE6] text-[#5C626B]">
-                <th className="px-4 py-3 font-semibold">Код ключа</th>
-                <th className="px-4 py-3 font-semibold">Аудитория и корпус</th>
-                <th className="px-4 py-3 font-semibold">Статус</th>
-                <th className="px-4 py-3 font-semibold">Держатель</th>
-                <th className="px-4 py-3 font-semibold">Выдан / Срок возврата</th>
-                <th className="px-4 py-3 text-right font-semibold">Операции</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#D5D0C7]">
-              {filteredKeys.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-[#5C626B]">
-                    {keys.length === 0
-                      ? 'В реестре пока нет ни одного ключа. Добавьте аудиторию, чтобы выпустить первый ключ.'
-                      : 'По выбранным фильтрам ключи не найдены.'}
-                  </td>
-                </tr>
-              ) : (
-                filteredKeys.map((key) => {
-                  const room = roomById.get(key.roomId);
-                  const inst = instById.get(key.institutionId);
-                  const holder = key.holderId ? userById.get(key.holderId) : undefined;
-                  const prevHolder = key.previousHolderId
-                    ? userById.get(key.previousHolderId)
-                    : undefined;
+      {filteredKeys.length === 0 ? (
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white px-6 py-12 text-center text-sm text-[#64748B]">
+          {keys.length === 0
+            ? 'В реестре пока нет ни одного ключа. Добавьте аудиторию, чтобы выпустить первый ключ.'
+            : 'По выбранным фильтрам ключи не найдены.'}
+        </div>
+      ) : (
+        <>
+          {/* Mobile Cards */}
+          <div className="space-y-3 md:hidden">
+            {filteredKeys.map((key) => {
+              const room = roomById.get(key.roomId);
+              const inst = instById.get(key.institutionId);
+              const holder = key.holderId ? userById.get(key.holderId) : undefined;
+              const prevHolder = key.previousHolderId
+                ? userById.get(key.previousHolderId)
+                : undefined;
+              const canOperate =
+                currentUser.role !== 'technician' &&
+                (currentUser.role !== 'teacher' ||
+                  key.status === 'available' ||
+                  key.holderId === currentUser.id);
 
-                  const canOperate =
-                    currentUser.role !== 'technician' &&
-                    (currentUser.role !== 'teacher' ||
-                      key.status === 'available' ||
-                      key.holderId === currentUser.id);
-
-                  return (
-                    <tr key={key.id} className="transition-colors hover:bg-[#EAE7E1]/50">
-                      <td className="px-4 py-3.5 align-top">
-                        <div className="font-mono font-semibold text-[#1F487E]">{key.code}</div>
-                        <div className="mt-0.5 text-[11px] text-[#5C626B]">{key.label}</div>
-                      </td>
-                      <td className="px-4 py-3.5 align-top">
-                        <div className="font-semibold text-[#1C2026]">
-                          Ауд. <span className="font-mono text-[#1F487E]">{room?.number}</span> · {room?.name}
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-[#5C626B]">
-                          {inst?.shortName} · {room?.building}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 align-top whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1.5 font-semibold">
-                          {key.status === 'available' && (
-                            <>
-                              <CheckCircle weight="regular" className="h-3.5 w-3.5 text-[#1E6B4B]" />
-                              <span className="text-[#1E6B4B]">{KEY_STATUS_LABELS[key.status]}</span>
-                            </>
-                          )}
-                          {(key.status === 'issued' || key.status === 'transferred') && (
-                            <>
-                              <Key weight="regular" className="h-3.5 w-3.5 text-[#9A6B21]" />
-                              <span className="text-[#9A6B21]">{KEY_STATUS_LABELS[key.status]}</span>
-                            </>
-                          )}
-                          {key.status === 'overdue' && (
-                            <>
-                              <WarningOctagon weight="regular" className="h-3.5 w-3.5 text-[#A82828]" />
-                              <span className="text-[#A82828]">{KEY_STATUS_LABELS[key.status]}</span>
-                            </>
-                          )}
+              return (
+                <div
+                  key={key.id}
+                  className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-sm font-bold text-[#1D4ED8]">
+                          {key.code}
                         </span>
-                      </td>
-                      <td className="px-4 py-3.5 align-top">
-                        {holder ? (
-                          <div>
-                            <div className="font-semibold text-[#1C2026]">{holder.fullName}</div>
-                            <div className="mt-0.5 font-mono text-[11px] text-[#5C626B]">
-                              {holder.telegramHandle}
-                              {prevHolder && (
-                                <span className="font-sans text-[#8B857A]">
-                                  {' '}
-                                  · от {prevHolder.fullName}
-                                </span>
-                              )}
-                            </div>
+                        <span className="text-xs text-[#64748B]">·</span>
+                        <span className="truncate font-display text-sm font-bold text-[#0F172A]">
+                          Ауд. {room?.number} — {room?.name}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-xs text-[#64748B]">
+                        {inst?.shortName} · {room?.building}
+                      </div>
+                    </div>
+
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold">
+                      {key.status === 'available' && (
+                        <>
+                          <CheckCircle weight="regular" className="h-4 w-4 shrink-0 text-[#0F766E]" />
+                          <span className="text-[#0F766E]">{KEY_STATUS_LABELS[key.status]}</span>
+                        </>
+                      )}
+                      {(key.status === 'issued' || key.status === 'transferred') && (
+                        <>
+                          <Key weight="regular" className="h-4 w-4 shrink-0 text-[#B45309]" />
+                          <span className="text-[#B45309]">{KEY_STATUS_LABELS[key.status]}</span>
+                        </>
+                      )}
+                      {key.status === 'overdue' && (
+                        <>
+                          <WarningOctagon weight="regular" className="h-4 w-4 shrink-0 text-[#BE123C]" />
+                          <span className="text-[#BE123C]">{KEY_STATUS_LABELS[key.status]}</span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-xs">
+                    {holder ? (
+                      <div>
+                        <div className="font-semibold text-[#0F172A]">{holder.fullName}</div>
+                        <div className="mt-0.5 text-[11px] text-[#64748B]">
+                          <span className="font-mono">{holder.telegramHandle}</span>
+                          {prevHolder && <span> · от {prevHolder.fullName}</span>}
+                        </div>
+                        <div className="mt-1 font-mono text-[11px] text-[#64748B] tabular-nums">
+                          Выдан: {formatShortTime(key.issuedAt)} · Срок: {formatDateTime(key.expectedReturnAt)}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-[#64748B]">
+                        На вахте · Сдан {formatShortTime(key.lastReturnedAt)}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {canOperate && key.status === 'available' && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenKeyAction('issue', key)}
+                        className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3 text-xs font-semibold text-white"
+                      >
+                        <Key weight="regular" className="h-4 w-4 shrink-0" />
+                        <span>{currentUser.role === 'teacher' ? 'Взять' : 'Выдать'}</span>
+                      </button>
+                    )}
+                    {canOperate && key.status !== 'available' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onOpenKeyAction('transfer', key)}
+                          className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A]"
+                        >
+                          <ArrowsLeftRight weight="regular" className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
+                          <span>Передать</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onOpenKeyAction('return', key)}
+                          className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#ECFDF5] px-3 text-xs font-semibold text-[#0F766E]"
+                        >
+                          <ArrowUUpLeft weight="regular" className="h-4 w-4 shrink-0" />
+                          <span>Возврат</span>
+                        </button>
+                      </>
+                    )}
+                    {isAdmin && (key.status === 'issued' || key.status === 'transferred') && (
+                      <button
+                        type="button"
+                        onClick={() => onFlagOverdue(key.id)}
+                        className="flex min-h-[42px] items-center justify-center rounded-xl bg-[#FFF1F2] px-3 text-xs font-semibold text-[#BE123C]"
+                      >
+                        Просрочен
+                      </button>
+                    )}
+                    {isAdmin && key.status === 'overdue' && holder && room && (
+                      <button
+                        type="button"
+                        onClick={() => onSendReminder(room, holder)}
+                        className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#FFFBEB] px-3 text-xs font-semibold text-[#B45309]"
+                      >
+                        <Bell weight="regular" className="h-4 w-4 shrink-0" />
+                        <span>Напомнить</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]">
+                    <th className="px-4 py-3.5 font-semibold">Код ключа</th>
+                    <th className="px-4 py-3.5 font-semibold">Аудитория и корпус</th>
+                    <th className="px-4 py-3.5 font-semibold">Статус</th>
+                    <th className="px-4 py-3.5 font-semibold">Держатель</th>
+                    <th className="px-4 py-3.5 font-semibold">Выдан / Срок возврата</th>
+                    <th className="px-4 py-3.5 text-right font-semibold">Операции</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {filteredKeys.map((key) => {
+                    const room = roomById.get(key.roomId);
+                    const inst = instById.get(key.institutionId);
+                    const holder = key.holderId ? userById.get(key.holderId) : undefined;
+                    const prevHolder = key.previousHolderId
+                      ? userById.get(key.previousHolderId)
+                      : undefined;
+
+                    const canOperate =
+                      currentUser.role !== 'technician' &&
+                      (currentUser.role !== 'teacher' ||
+                        key.status === 'available' ||
+                        key.holderId === currentUser.id);
+
+                    return (
+                      <tr key={key.id} className="transition-colors hover:bg-[#F8FAFC]">
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="font-mono font-bold text-[#1D4ED8]">{key.code}</div>
+                          <div className="mt-0.5 text-[11px] text-[#64748B]">{key.label}</div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="font-semibold text-[#0F172A]">
+                            Ауд. <span className="font-mono text-[#1D4ED8]">{room?.number}</span> ·{' '}
+                            {room?.name}
                           </div>
-                        ) : (
-                          <span className="text-[#8B857A]">На вахте</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 align-top font-mono text-[#1C2026] tabular-nums whitespace-nowrap">
-                        {key.status === 'available' ? (
-                          <span className="text-[#8B857A]">
-                            Сдан {formatShortTime(key.lastReturnedAt)}
+                          <div className="mt-0.5 text-[11px] text-[#64748B]">
+                            {inst?.shortName} · {room?.building}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5 font-semibold">
+                            {key.status === 'available' && (
+                              <>
+                                <CheckCircle weight="regular" className="h-4 w-4 shrink-0 text-[#0F766E]" />
+                                <span className="text-[#0F766E]">{KEY_STATUS_LABELS[key.status]}</span>
+                              </>
+                            )}
+                            {(key.status === 'issued' || key.status === 'transferred') && (
+                              <>
+                                <Key weight="regular" className="h-4 w-4 shrink-0 text-[#B45309]" />
+                                <span className="text-[#B45309]">{KEY_STATUS_LABELS[key.status]}</span>
+                              </>
+                            )}
+                            {key.status === 'overdue' && (
+                              <>
+                                <WarningOctagon weight="regular" className="h-4 w-4 shrink-0 text-[#BE123C]" />
+                                <span className="text-[#BE123C]">{KEY_STATUS_LABELS[key.status]}</span>
+                              </>
+                            )}
                           </span>
-                        ) : (
-                          <div>
-                            <div>Выдан: {formatShortTime(key.issuedAt)}</div>
-                            <div
-                              className={
-                                key.status === 'overdue' ? 'font-semibold text-[#A82828]' : 'text-[#5C626B]'
-                              }
-                            >
-                              Срок: {formatDateTime(key.expectedReturnAt)}
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          {holder ? (
+                            <div>
+                              <div className="font-semibold text-[#0F172A]">{holder.fullName}</div>
+                              <div className="mt-0.5 font-mono text-[11px] text-[#64748B]">
+                                {holder.telegramHandle}
+                                {prevHolder && (
+                                  <span className="font-sans text-[#94A3B8]">
+                                    {' '}
+                                    · от {prevHolder.fullName}
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 text-right align-top whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          {canOperate && key.status === 'available' && (
-                            <button
-                              type="button"
-                              onClick={() => onOpenKeyAction('issue', key)}
-                              className="min-h-[30px] rounded bg-[#1F487E] px-3 py-1 font-semibold text-white hover:bg-[#193B68]"
-                            >
-                              {currentUser.role === 'teacher' ? 'Взять' : 'Выдать'}
-                            </button>
+                          ) : (
+                            <span className="text-[#94A3B8]">На вахте</span>
                           )}
-                          {canOperate && key.status !== 'available' && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => onOpenKeyAction('transfer', key)}
-                                className="inline-flex min-h-[30px] items-center gap-1 rounded border border-[#B8B2A6] bg-[#F7F6F2] px-2.5 py-1 font-semibold text-[#1C2026] hover:bg-[#EAE7E1]"
+                        </td>
+                        <td className="px-4 py-3.5 align-top font-mono text-[#0F172A] tabular-nums whitespace-nowrap">
+                          {key.status === 'available' ? (
+                            <span className="text-[#94A3B8]">
+                              Сдан {formatShortTime(key.lastReturnedAt)}
+                            </span>
+                          ) : (
+                            <div>
+                              <div>Выдан: {formatShortTime(key.issuedAt)}</div>
+                              <div
+                                className={
+                                  key.status === 'overdue'
+                                    ? 'font-semibold text-[#BE123C]'
+                                    : 'text-[#64748B]'
+                                }
                               >
-                                <ArrowsLeftRight weight="regular" className="h-3 w-3 text-[#1F487E]" />
-                                Передать
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => onOpenKeyAction('return', key)}
-                                className="inline-flex min-h-[30px] items-center gap-1 rounded border border-[#1E6B4B]/30 bg-[#EAF4EF] px-2.5 py-1 font-semibold text-[#1E6B4B] hover:bg-[#DCECE4]"
-                              >
-                                <ArrowUUpLeft weight="regular" className="h-3 w-3" />
-                                Возврат
-                              </button>
-                            </>
+                                Срок: {formatDateTime(key.expectedReturnAt)}
+                              </div>
+                            </div>
                           )}
-                          {isAdmin &&
-                            (key.status === 'issued' || key.status === 'transferred') && (
+                        </td>
+                        <td className="px-4 py-3.5 text-right align-top whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {canOperate && key.status === 'available' && (
                               <button
                                 type="button"
-                                onClick={() => onFlagOverdue(key.id)}
-                                className="min-h-[30px] rounded border border-[#A82828]/40 bg-[#F9EAEA] px-2.5 py-1 font-semibold text-[#A82828] hover:bg-[#F4DADA]"
-                                title="Отметить просрочку"
+                                onClick={() => onOpenKeyAction('issue', key)}
+                                className="min-h-[32px] rounded-lg bg-[#1D4ED8] px-3 py-1 font-semibold text-white hover:bg-[#1E40AF]"
                               >
-                                Просрочен
+                                {currentUser.role === 'teacher' ? 'Взять' : 'Выдать'}
                               </button>
                             )}
-                          {isAdmin && key.status === 'overdue' && holder && room && (
-                            <button
-                              type="button"
-                              onClick={() => onSendReminder(room, holder)}
-                              className="inline-flex min-h-[30px] items-center gap-1 rounded border border-[#9A6B21]/40 bg-[#F8F1E1] px-2.5 py-1 font-semibold text-[#9A6B21] hover:bg-[#F2E5C7]"
-                            >
-                              <Bell weight="regular" className="h-3 w-3" />
-                              Напомнить
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                            {canOperate && key.status !== 'available' && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenKeyAction('transfer', key)}
+                                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
+                                >
+                                  <ArrowsLeftRight weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" />
+                                  <span>Передать</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenKeyAction('return', key)}
+                                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#ECFDF5] px-2.5 py-1 font-semibold text-[#0F766E] hover:bg-[#D1FAE5]"
+                                >
+                                  <ArrowUUpLeft weight="regular" className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Возврат</span>
+                                </button>
+                              </>
+                            )}
+                            {isAdmin &&
+                              (key.status === 'issued' || key.status === 'transferred') && (
+                                <button
+                                  type="button"
+                                  onClick={() => onFlagOverdue(key.id)}
+                                  className="min-h-[32px] rounded-lg bg-[#FFF1F2] px-2.5 py-1 font-semibold text-[#BE123C] hover:bg-[#FFE4E6]"
+                                  title="Отметить просрочку"
+                                >
+                                  Просрочен
+                                </button>
+                              )}
+                            {isAdmin && key.status === 'overdue' && holder && room && (
+                              <button
+                                type="button"
+                                onClick={() => onSendReminder(room, holder)}
+                                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#FFFBEB] px-2.5 py-1 font-semibold text-[#B45309] hover:bg-[#FEF3C7]"
+                              >
+                                <Bell weight="regular" className="h-3.5 w-3.5 shrink-0" />
+                                <span>Напомнить</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 };

@@ -7,10 +7,13 @@ import {
   Compass,
   DeviceMobile,
   Key,
+  List,
   Plus,
   ShieldCheck,
+  SquaresFour,
   UserSwitch,
   Wrench,
+  X,
 } from '@phosphor-icons/react';
 import { roomFlowApi } from './api/client.ts';
 import { AccessInstitutionsView } from './components/admin/AccessInstitutionsView.tsx';
@@ -68,6 +71,44 @@ type AdminSection =
 
 type AppSurface = 'admin' | 'miniapp';
 
+const SECTION_META: Record<AdminSection, { title: string; subtitle: string; mobileTitle: string }> = {
+  overview: {
+    title: 'Сводка и план этажей',
+    mobileTitle: 'Сводка',
+    subtitle: 'Оперативное состояние аудиторного фонда, вахты и звонков',
+  },
+  keys: {
+    title: 'Реестр ключей',
+    mobileTitle: 'Ключи',
+    subtitle: 'Учёт выдач, передач между сотрудниками и контроль сроков возврата',
+  },
+  schedule: {
+    title: 'Расписание и переносы',
+    mobileTitle: 'Расписание',
+    subtitle: 'Распределение занятий по аудиториям с быстрым переносом',
+  },
+  defects: {
+    title: 'Заявки в техническую службу',
+    mobileTitle: 'Заявки АХЧ',
+    subtitle: 'Неисправности оборудования, фотофиксация и контроль устранения',
+  },
+  notifications: {
+    title: 'Уведомления и поручения',
+    mobileTitle: 'Уведомления',
+    subtitle: 'Оперативные сообщения сотрудникам и оповещения в Telegram',
+  },
+  audit: {
+    title: 'Журнал аудита',
+    mobileTitle: 'Аудит',
+    subtitle: 'Хронология всех операций по корпусам с выгрузкой в CSV',
+  },
+  access: {
+    title: 'Корпуса, штат и Telegram',
+    mobileTitle: 'Корпуса и доступ',
+    subtitle: 'Управление учебными корпусами, ролями и Python Telegram-ботом',
+  },
+};
+
 export default function App() {
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
   const [demoProfiles, setDemoProfiles] = useState<UserProfile[]>([]);
@@ -86,6 +127,7 @@ export default function App() {
   const [bindBusy, setBindBusy] = useState(false);
 
   const [section, setSection] = useState<AdminSection>('overview');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [fatalError, setFatalError] = useState<string | null>(null);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
@@ -449,13 +491,13 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#EAE7E1] p-6">
-        <div className="w-full max-w-md space-y-3 rounded-lg border border-[#D5D0C7] bg-[#F7F6F2] p-6">
-          <div className="font-display text-sm font-bold text-[#1C2026]">
-            Загрузка диспетчерской консоли…
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] p-6">
+        <div className="w-full max-w-sm space-y-3 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs">
+          <div className="font-display text-sm font-bold text-[#0F172A]">
+            Загрузка RoomFlow…
           </div>
-          <div className="h-2.5 w-full rounded bg-[#E2DFD7]" />
-          <div className="h-2.5 w-2/3 rounded bg-[#E2DFD7]" />
+          <div className="h-2 w-full animate-pulse rounded-full bg-[#E2E8F0]" />
+          <div className="h-2 w-2/3 animate-pulse rounded-full bg-[#E2E8F0]" />
         </div>
       </div>
     );
@@ -463,21 +505,21 @@ export default function App() {
 
   if (needsTelegramBind) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#EAE7E1] p-4">
-        <div className="w-full max-w-sm rounded-xl border border-[#D5D0C7] bg-[#F7F6F2] p-6 shadow-sm">
-          <div className="font-display text-base font-bold text-[#1C2026]">
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] p-4">
+        <div className="w-full max-w-sm rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-sm">
+          <div className="font-display text-lg font-bold text-[#0F172A]">
             Привязка профиля RoomFlow
           </div>
-          <p className="mt-1.5 text-xs leading-relaxed text-[#5C626B]">
+          <p className="mt-1.5 text-xs leading-relaxed text-[#64748B]">
             Войдите по служебному email и паролю — ваш аккаунт Telegram привяжется автоматически для дальнейшего входа без пароля.
           </p>
-          <form onSubmit={handleTelegramBindSubmit} className="mt-4 space-y-3">
+          <form onSubmit={handleTelegramBindSubmit} className="mt-5 space-y-3">
             <input
               type="email"
               value={bindEmail}
               onChange={(e) => setBindEmail(e.target.value)}
               placeholder="admin@roomflow.edu"
-              className="min-h-[42px] w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 text-sm text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               required
             />
             <input
@@ -485,18 +527,18 @@ export default function App() {
               value={bindPassword}
               onChange={(e) => setBindPassword(e.target.value)}
               placeholder="Пароль"
-              className="min-h-[42px] w-full rounded-md border border-[#D5D0C7] bg-[#EAE7E1]/60 px-3 text-sm text-[#1C2026] placeholder:text-[#8B857A] focus:border-[#1F487E] focus:bg-[#F7F6F2] focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               required
             />
             {bindError && (
-              <div className="rounded-md border border-[#A82828]/40 bg-[#F9EAEA] px-3 py-2 text-xs font-semibold text-[#A82828]">
+              <div className="rounded-xl border border-[#BE123C]/25 bg-[#FFF1F2] px-3.5 py-2.5 text-xs font-semibold text-[#BE123C]">
                 {bindError}
               </div>
             )}
             <button
               type="submit"
               disabled={bindBusy}
-              className="min-h-[44px] w-full rounded-md bg-[#1F487E] text-sm font-semibold text-white hover:bg-[#193B68] disabled:opacity-50"
+              className="min-h-[46px] w-full rounded-xl bg-[#1D4ED8] text-sm font-semibold text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-50"
             >
               {bindBusy ? 'Вход и привязка…' : 'Войти и привязать Telegram'}
             </button>
@@ -508,12 +550,12 @@ export default function App() {
 
   if (fatalError || !snapshot) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#EAE7E1] p-6">
-        <div className="max-w-md rounded-lg border border-[#A82828]/40 bg-[#F7F6F2] p-6">
-          <h1 className="font-display text-lg font-bold text-[#A82828]">
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] p-6">
+        <div className="max-w-md rounded-2xl border border-[#BE123C]/25 bg-white p-6 shadow-sm">
+          <h1 className="font-display text-lg font-bold text-[#BE123C]">
             Ошибка подключения к серверу
           </h1>
-          <p className="mt-2 text-sm text-[#5C626B]">
+          <p className="mt-2 text-sm text-[#475569]">
             {fatalError || 'Не удалось загрузить данные учебного заведения.'}
           </p>
         </div>
@@ -539,40 +581,44 @@ export default function App() {
   const navTabs: {
     id: AdminSection;
     label: string;
+    shortLabel: string;
     icon: React.ComponentType<{ className?: string; weight?: 'regular' | 'bold' }>;
     badge?: number;
-    badgeClass?: string;
+    badgeTone?: string;
   }[] = [
-    { id: 'overview', label: 'Сводка и план этажей', icon: Compass },
-    { id: 'keys', label: 'Реестр ключей', icon: Key },
-    { id: 'schedule', label: 'Расписание и звонки', icon: CalendarBlank },
+    { id: 'overview', label: 'Сводка и этажи', shortLabel: 'Сводка', icon: Compass },
+    { id: 'keys', label: 'Реестр ключей', shortLabel: 'Ключи', icon: Key },
+    { id: 'schedule', label: 'Расписание', shortLabel: 'План', icon: CalendarBlank },
     {
       id: 'defects',
       label: 'Заявки АХЧ',
+      shortLabel: 'АХЧ',
       icon: Wrench,
       badge: openDefectsCount > 0 ? openDefectsCount : undefined,
-      badgeClass: 'bg-[#A82828] text-white',
+      badgeTone: 'text-[#BE123C] bg-[#FFF1F2]',
     },
     {
       id: 'notifications',
       label: 'Уведомления',
+      shortLabel: 'Чаты',
       icon: Bell,
       badge: unreadNotificationsCount > 0 ? unreadNotificationsCount : undefined,
-      badgeClass: 'bg-[#9A6B21] text-white',
+      badgeTone: 'text-[#B45309] bg-[#FFFBEB]',
     },
-    { id: 'audit', label: 'Журнал аудита', icon: ClipboardText },
-    { id: 'access', label: 'Корпуса и доступ', icon: ShieldCheck },
+    { id: 'audit', label: 'Журнал аудита', shortLabel: 'Аудит', icon: ClipboardText },
+    { id: 'access', label: 'Корпуса и доступ', shortLabel: 'Доступ', icon: ShieldCheck },
   ];
 
-  const renderPrimaryContextualButton = () => {
+  const renderPrimaryContextualButton = (compact = false) => {
     if (surface === 'miniapp') {
       return (
         <button
           type="button"
           onClick={() => setSurface('admin')}
-          className="flex min-h-[34px] items-center gap-1.5 rounded-md border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#F4F2ED] transition-colors hover:bg-white/15 whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC] whitespace-nowrap"
         >
-          Диспетчерская панель
+          <SquaresFour weight="regular" className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
+          <span>{compact ? 'Консоль' : 'Диспетчерская панель'}</span>
         </button>
       );
     }
@@ -585,10 +631,10 @@ export default function App() {
             setDefectModalRoomId(rooms[0]?.id || null);
             setShowDefectCreate(true);
           }}
-          className="flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#1F487E] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#193B68] whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] whitespace-nowrap"
         >
-          <Plus weight="bold" className="h-3.5 w-3.5" />
-          Новая заявка АХЧ
+          <Plus weight="bold" className="h-4 w-4 shrink-0" />
+          <span>{compact ? 'Заявка' : 'Новая заявка АХЧ'}</span>
         </button>
       );
     }
@@ -600,10 +646,10 @@ export default function App() {
           <button
             type="button"
             onClick={() => setKeyModalState({ mode: 'issue', keyAsset: firstFreeKey })}
-            className="flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#1F487E] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#193B68] whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] whitespace-nowrap"
           >
-            <Key weight="regular" className="h-3.5 w-3.5" />
-            Выдать ключ
+            <Key weight="regular" className="h-4 w-4 shrink-0" />
+            <span>{compact ? 'Выдать' : 'Выдать ключ'}</span>
           </button>
         );
       }
@@ -615,10 +661,10 @@ export default function App() {
           <button
             type="button"
             onClick={() => setSection('access')}
-            className="flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#1F487E] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#193B68] whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] whitespace-nowrap"
           >
-            <Plus weight="bold" className="h-3.5 w-3.5" />
-            Создать корпус
+            <Plus weight="bold" className="h-4 w-4 shrink-0" />
+            <span>{compact ? 'Корпус' : 'Создать корпус'}</span>
           </button>
         );
       }
@@ -626,10 +672,10 @@ export default function App() {
         <button
           type="button"
           onClick={() => setShowRoomCreate(true)}
-          className="flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#1F487E] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#193B68] whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] whitespace-nowrap"
         >
-          <Plus weight="bold" className="h-3.5 w-3.5" />
-          Добавить аудиторию
+          <Plus weight="bold" className="h-4 w-4 shrink-0" />
+          <span>{compact ? 'Аудитория' : 'Добавить аудиторию'}</span>
         </button>
       );
     }
@@ -659,148 +705,478 @@ export default function App() {
     );
   }
 
+  const selectSection = (next: AdminSection) => {
+    setSurface('admin');
+    setSection(next);
+    setMobileMenuOpen(false);
+  };
+
+  const activeMeta = SECTION_META[section];
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#EAE7E1] text-[#1C2026]">
-      {/* Authoritative Graphite Institutional Header */}
-      <header className="bg-[#1E242B] text-[#F4F2ED]">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-4 py-3 lg:px-8">
-          {/* Institutional Identity */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#C89B4B]/50 bg-[#272F38] text-[#C89B4B]">
-              <svg
-                viewBox="0 0 24 24"
-                className="h-5 w-5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M3 21h18" />
-                <path d="M5 21V7l7-4 7 4v14" />
-                <path d="M9 21v-6h6v6" />
-                <path d="M10 10h4" />
-              </svg>
+    <div className="flex min-h-screen bg-[#F4F6F9] text-[#0F172A]">
+      {/* Desktop Left Sidebar */}
+      {surface === 'admin' && (
+        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-[#E2E8F0] bg-white lg:flex">
+          <div className="flex h-16 items-center gap-3 border-b border-[#E2E8F0] px-5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F172A] text-white">
+              <Buildings weight="bold" className="h-4.5 w-4.5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-display text-base font-bold tracking-tight text-white">
-                  RoomFlow
-                </span>
-                <span className="hidden rounded border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#C89B4B] sm:inline">
-                  АХЧ · ВАХТА
-                </span>
+            <div className="min-w-0">
+              <div className="font-display text-base font-extrabold tracking-tight text-[#0F172A]">
+                RoomFlow
               </div>
-              <p className="text-[11px] text-[#A4ABB5]">
-                Диспетчерская учебной части и аудиторного фонда
-              </p>
+              <div className="truncate text-[11px] font-medium text-[#64748B]">
+                Учебная часть · Вахта
+              </div>
             </div>
           </div>
 
-          {/* Campus Switcher Bar */}
-          <div
-            className="order-3 flex w-full items-center gap-1 overflow-x-auto border-t border-white/10 pt-2.5 xl:order-2 xl:w-auto xl:border-t-0 xl:pt-0"
-            role="group"
-            aria-label="Выбор учебного заведения"
-          >
-            <Buildings weight="regular" className="mr-1.5 h-4 w-4 shrink-0 text-[#9CA3AF]" />
-            {currentUser.role === 'super_admin' && (
-              <button
-                type="button"
-                onClick={() => handleSelectInstitution('all')}
-                className={`min-h-[30px] shrink-0 rounded px-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                  selectedInstitutionId === 'all'
-                    ? 'bg-[#F7F6F2] font-semibold text-[#1C2026]'
-                    : 'text-[#C5CAD3] hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                Все корпуса ({institutions.length})
-              </button>
-            )}
-            {institutions.map((inst) => {
-              const active = selectedInstitutionId === inst.id;
+          <div className="border-b border-[#E2E8F0] px-4 py-3">
+            <label className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">
+              Учебный корпус
+            </label>
+            <select
+              value={selectedInstitutionId}
+              onChange={(e) => void handleSelectInstitution(e.target.value)}
+              className="min-h-[38px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+              aria-label="Выбор учебного корпуса"
+            >
+              {currentUser.role === 'super_admin' && (
+                <option value="all">Все корпуса ({institutions.length})</option>
+              )}
+              {institutions.map((inst) => (
+                <option key={inst.id} value={inst.id}>
+                  {inst.shortName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3" aria-label="Разделы системы">
+            {navTabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = section === tab.id;
               return (
                 <button
-                  key={inst.id}
+                  key={tab.id}
                   type="button"
-                  onClick={() => handleSelectInstitution(inst.id)}
-                  className={`min-h-[30px] shrink-0 rounded px-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                  onClick={() => selectSection(tab.id)}
+                  className={`flex min-h-[42px] w-full items-center justify-between gap-2.5 rounded-xl px-3 text-left text-[13px] transition-colors ${
                     active
-                      ? 'bg-[#F7F6F2] font-semibold text-[#1C2026]'
-                      : 'text-[#C5CAD3] hover:bg-white/10 hover:text-white'
+                      ? 'bg-[#EFF6FF] font-semibold text-[#1D4ED8]'
+                      : 'font-medium text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
                   }`}
                 >
-                  {inst.shortName}
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Icon
+                      weight={active ? 'bold' : 'regular'}
+                      className={`h-4.5 w-4.5 shrink-0 ${
+                        active ? 'text-[#1D4ED8]' : 'text-[#64748B]'
+                      }`}
+                    />
+                    <span className="truncate">{tab.label}</span>
+                  </span>
+                  {tab.badge !== undefined && (
+                    <span
+                      className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none tabular-nums ${
+                        tab.badgeTone || 'bg-[#F1F5F9] text-[#0F172A]'
+                      }`}
+                    >
+                      {tab.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
-          </div>
+          </nav>
 
-          {/* User Session & Surface Toggle */}
-          <div className="order-2 flex items-center gap-2 xl:order-3">
+          <div className="space-y-2 border-t border-[#E2E8F0] p-3">
+            <button
+              type="button"
+              onClick={() => setSurface('miniapp')}
+              className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#CBD5E1] hover:bg-[#F1F5F9]"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <DeviceMobile weight="regular" className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
+                <span className="truncate">Telegram Mini App</span>
+              </span>
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  telegramStatus?.connected ? 'bg-[#0F766E]' : 'bg-[#CBD5E1]'
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
             <button
               type="button"
               onClick={() => setShowAuthModal(true)}
-              className="flex min-h-[34px] items-center gap-2 rounded-md border border-white/15 bg-[#272F38] px-2.5 py-1 text-left transition-colors hover:border-white/30"
+              className="flex min-h-[46px] w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-[#F8FAFC]"
               title="Сменить учётную запись"
             >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#1F487E] font-mono text-[10px] font-semibold text-white">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#1D4ED8] font-mono text-xs font-bold text-white">
                 {getInitials(currentUser.fullName)}
               </span>
-              <span className="hidden min-w-0 sm:block">
-                <span className="block truncate text-xs font-semibold leading-tight text-white">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-semibold text-[#0F172A]">
                   {currentUser.fullName.split(' ').slice(0, 2).join(' ')}
                 </span>
-                <span className="block truncate text-[10px] text-[#A4ABB5]">
+                <span className="block truncate text-[11px] text-[#64748B]">
                   {ROLE_LABELS[currentUser.role]}
                 </span>
               </span>
-              <UserSwitch weight="regular" className="h-3.5 w-3.5 shrink-0 text-[#C89B4B]" />
+              <UserSwitch weight="regular" className="h-4 w-4 shrink-0 text-[#64748B]" />
             </button>
+          </div>
+        </aside>
+      )}
 
-            {renderPrimaryContextualButton()}
+      {/* Workspace Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Desktop Header */}
+        <header className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-4 border-b border-[#E2E8F0] bg-white/90 px-6 backdrop-blur-md lg:flex lg:px-8">
+          <div className="min-w-0">
+            <h1 className="truncate font-display text-lg font-extrabold tracking-tight text-[#0F172A]">
+              {surface === 'miniapp' ? 'Терминал Telegram Mini App' : activeMeta.title}
+            </h1>
+            <p className="truncate text-xs text-[#64748B]">
+              {surface === 'miniapp'
+                ? 'Мобильный интерфейс преподавателя и дежурного персонала'
+                : activeMeta.subtitle}
+            </p>
+          </div>
 
-            {surface === 'admin' && (
+          <div className="flex shrink-0 items-center gap-2.5">
+            {surface === 'miniapp' && (
               <button
                 type="button"
-                onClick={() => setSurface('miniapp')}
-                className="flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#C89B4B]/50 bg-[#272F38] px-3 py-1.5 text-xs font-semibold text-[#F4F2ED] transition-colors hover:border-[#C89B4B] hover:bg-[#2F3843] whitespace-nowrap shrink-0"
+                onClick={() => setShowAuthModal(true)}
+                className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC] whitespace-nowrap shrink-0"
               >
-                <DeviceMobile weight="regular" className="h-4 w-4 text-[#C89B4B]" />
-                <span className="hidden sm:inline">Telegram Mini App</span>
+                <UserSwitch weight="regular" className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
+                <span>{currentUser.fullName.split(' ').slice(0, 2).join(' ')}</span>
               </button>
             )}
+            {renderPrimaryContextualButton(false)}
           </div>
-        </div>
+        </header>
 
-        {/* Limestone Sub-Navigation Strip */}
-        {surface === 'admin' && (
-          <div className="border-b border-[#D5D0C7] bg-[#F7F6F2] text-[#1C2026]">
-            <nav
-              className="mx-auto flex max-w-[1440px] items-center gap-1 overflow-x-auto px-4 lg:px-8"
-              aria-label="Разделы системы"
+        {/* Mobile Sticky Compact Header */}
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white/95 px-3 backdrop-blur-md lg:hidden">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] active:bg-[#F1F5F9]"
+              aria-label="Открыть меню навигации"
             >
+              <List weight="bold" className="h-5 w-5" />
+            </button>
+            <div className="min-w-0">
+              <div className="truncate font-display text-sm font-extrabold leading-tight text-[#0F172A]">
+                {surface === 'miniapp' ? 'Mini App' : activeMeta.mobileTitle}
+              </div>
+              <div className="truncate text-[11px] leading-tight text-[#64748B]">
+                {selectedInstitutionId === 'all'
+                  ? `Все корпуса (${institutions.length})`
+                  : institutions.find((i) => i.id === selectedInstitutionId)?.shortName ||
+                    'RoomFlow'}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {renderPrimaryContextualButton(true)}
+            <button
+              type="button"
+              onClick={() => setShowAuthModal(true)}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1D4ED8] font-mono text-xs font-bold text-white"
+              aria-label="Сменить профиль"
+            >
+              {getInitials(currentUser.fullName)}
+            </button>
+          </div>
+        </header>
+
+        {bannerMessage && (
+          <div className="border-b border-[#0F766E]/20 bg-[#ECFDF5] px-4 py-2.5 text-xs font-semibold text-[#0F766E] lg:px-8">
+            <div className="mx-auto max-w-[1320px]">{bannerMessage}</div>
+          </div>
+        )}
+
+        <main className="mx-auto w-full max-w-[1320px] flex-1 px-3.5 py-4 pb-24 sm:px-6 lg:px-8 lg:py-6 lg:pb-8">
+          {surface === 'miniapp' ? (
+            <TelegramMiniAppView
+              institutions={institutions}
+              selectedInstitutionId={selectedInstitutionId}
+              onSelectInstitution={handleSelectInstitution}
+              rooms={rooms}
+              keys={keys}
+              users={users}
+              schedule={schedule}
+              notifications={notifications}
+              currentUser={currentUser}
+              onIssueKey={handleIssueKey}
+              onTransferKey={handleTransferKey}
+              onReturnKey={handleReturnKey}
+              onCreateDefect={handleCreateDefect}
+              onSwitchToRoleModal={() => setShowAuthModal(true)}
+            />
+          ) : (
+            <>
+              {section === 'overview' && (
+                <OverviewRoomsView
+                  institutions={institutions}
+                  rooms={rooms}
+                  keys={keys}
+                  users={users}
+                  schedule={schedule}
+                  defects={defects}
+                  auditLogs={auditLogs}
+                  currentUser={currentUser}
+                  selectedRoomId={selectedRoomId}
+                  onSelectRoom={(room) => setSelectedRoomId(room.id)}
+                  onOpenKeyAction={(mode, keyAsset) => setKeyModalState({ mode, keyAsset })}
+                  onSendReminder={handleSendQuickReminder}
+                  onOpenCreateRoom={() => setShowRoomCreate(true)}
+                  onOpenAccess={() => setSection('access')}
+                />
+              )}
+
+              {section === 'keys' && (
+                <KeysConsoleView
+                  institutions={institutions}
+                  rooms={rooms}
+                  keys={keys}
+                  users={users}
+                  currentUser={currentUser}
+                  onOpenKeyAction={(mode, keyAsset) => setKeyModalState({ mode, keyAsset })}
+                  onFlagOverdue={handleFlagOverdue}
+                  onSendReminder={handleSendQuickReminder}
+                />
+              )}
+
+              {section === 'schedule' && (
+                <ScheduleView
+                  institutions={institutions}
+                  selectedInstitutionId={selectedInstitutionId}
+                  rooms={rooms}
+                  keys={keys}
+                  users={users}
+                  schedule={schedule}
+                  currentUser={currentUser}
+                  onCreateSlot={handleCreateScheduleSlot}
+                  onMoveSlot={handleMoveScheduleSlot}
+                  onDeleteSlot={handleDeleteScheduleSlot}
+                  onOpenKeyAction={(mode, keyAsset) => setKeyModalState({ mode, keyAsset })}
+                  onSendReminder={handleSendQuickReminder}
+                />
+              )}
+
+              {section === 'defects' && (
+                <DefectsView
+                  institutions={institutions}
+                  rooms={rooms}
+                  users={users}
+                  defects={defects}
+                  currentUser={currentUser}
+                  onOpenCreateDefect={() => {
+                    setDefectModalRoomId(rooms[0]?.id || null);
+                    setShowDefectCreate(true);
+                  }}
+                  onUpdateDefect={handleUpdateDefect}
+                />
+              )}
+
+              {section === 'notifications' && (
+                <NotificationsView
+                  institutions={institutions}
+                  selectedInstitutionId={selectedInstitutionId}
+                  rooms={rooms}
+                  users={users}
+                  notifications={notifications}
+                  currentUser={currentUser}
+                  onMarkRead={handleMarkNotificationRead}
+                  onMarkAllRead={handleMarkAllRead}
+                  onCreateReminder={handleCreateReminder}
+                />
+              )}
+
+              {section === 'audit' && (
+                <AuditReportsView
+                  institutions={institutions}
+                  users={users}
+                  keys={keys}
+                  defects={defects}
+                  auditLogs={auditLogs}
+                  onExportCsv={() => roomFlowApi.downloadAuditCsv(selectedInstitutionId)}
+                />
+              )}
+
+              {section === 'access' && (
+                <AccessInstitutionsView
+                  institutions={institutions}
+                  users={users}
+                  currentUser={currentUser}
+                  onCreateInstitution={handleCreateInstitution}
+                  onCreateUser={handleCreateUser}
+                  onDeleteUser={handleDeleteUser}
+                  onUpdateUserRole={handleUpdateUserRole}
+                  onResetEmpty={handleResetEmpty}
+                  telegramStatus={telegramStatus}
+                  onConfigureTelegramBot={handleConfigureTelegramBot}
+                  onDisconnectTelegramBot={handleDisconnectTelegramBot}
+                  onOpenMiniAppSurface={() => setSurface('miniapp')}
+                />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Fixed Bottom Navigation Bar */}
+      {surface === 'admin' && (
+        <nav
+          aria-label="Быстрая навигация"
+          className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-5 border-t border-[#E2E8F0] bg-white/95 pb-safe backdrop-blur-md lg:hidden"
+        >
+          {(
+            [
+              { id: 'overview', label: 'Сводка', icon: Compass },
+              { id: 'keys', label: 'Ключи', icon: Key },
+              { id: 'schedule', label: 'План', icon: CalendarBlank },
+              { id: 'defects', label: 'АХЧ', icon: Wrench, badge: openDefectsCount },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => selectSection(item.id)}
+                className={`relative flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 transition-colors ${
+                  active ? 'text-[#1D4ED8]' : 'text-[#64748B]'
+                }`}
+              >
+                <span className="relative inline-flex shrink-0">
+                  <Icon weight={active ? 'bold' : 'regular'} className="h-5 w-5 shrink-0" />
+                  {'badge' in item && item.badge > 0 && (
+                    <span className="absolute -top-1 -right-2 min-w-[15px] rounded-full bg-[#BE123C] px-1 text-center font-mono text-[9px] font-bold leading-[15px] text-white tabular-nums">
+                      {item.badge}
+                    </span>
+                  )}
+                </span>
+                <span className="max-w-full truncate text-[10px] font-semibold leading-tight">
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className={`relative flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 transition-colors ${
+              section === 'notifications' || section === 'audit' || section === 'access'
+                ? 'text-[#1D4ED8]'
+                : 'text-[#64748B]'
+            }`}
+          >
+            <span className="relative inline-flex shrink-0">
+              <SquaresFour
+                weight={
+                  section === 'notifications' || section === 'audit' || section === 'access'
+                    ? 'bold'
+                    : 'regular'
+                }
+                className="h-5 w-5 shrink-0"
+              />
+              {unreadNotificationsCount > 0 && (
+                <span className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-[#B45309]" />
+              )}
+            </span>
+            <span className="max-w-full truncate text-[10px] font-semibold leading-tight">
+              Меню
+            </span>
+          </button>
+        </nav>
+      )}
+
+      {/* Mobile Slide-Over Drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex bg-[#0F172A]/45 backdrop-blur-[2px] lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            className="flex h-full w-[84%] max-w-xs flex-col bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex h-14 items-center justify-between border-b border-[#E2E8F0] px-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F172A] text-white">
+                  <Buildings weight="bold" className="h-4 w-4" />
+                </div>
+                <span className="font-display text-sm font-extrabold text-[#0F172A]">RoomFlow</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-[#64748B] hover:bg-[#F8FAFC]"
+                aria-label="Закрыть меню"
+              >
+                <X weight="bold" className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="border-b border-[#E2E8F0] p-4">
+              <label className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">
+                Выбранный корпус
+              </label>
+              <select
+                value={selectedInstitutionId}
+                onChange={(e) => void handleSelectInstitution(e.target.value)}
+                className="min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+              >
+                {currentUser.role === 'super_admin' && (
+                  <option value="all">Все корпуса ({institutions.length})</option>
+                )}
+                {institutions.map((inst) => (
+                  <option key={inst.id} value={inst.id}>
+                    {inst.shortName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <nav className="flex-1 space-y-1 overflow-y-auto p-3">
               {navTabs.map((tab) => {
                 const Icon = tab.icon;
-                const active = section === tab.id;
+                const active = surface === 'admin' && section === tab.id;
                 return (
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setSection(tab.id)}
-                    className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-xs transition-colors whitespace-nowrap ${
+                    onClick={() => selectSection(tab.id)}
+                    className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-3 text-left text-sm transition-colors ${
                       active
-                        ? 'border-[#1F487E] font-semibold text-[#1F487E]'
-                        : 'border-transparent font-medium text-[#5C626B] hover:text-[#1C2026]'
+                        ? 'bg-[#EFF6FF] font-semibold text-[#1D4ED8]'
+                        : 'font-medium text-[#334155] hover:bg-[#F8FAFC]'
                     }`}
                   >
-                    <Icon weight={active ? 'bold' : 'regular'} className="h-4 w-4 shrink-0" />
-                    <span>{tab.label}</span>
+                    <span className="flex min-w-0 items-center gap-3">
+                      <Icon
+                        weight={active ? 'bold' : 'regular'}
+                        className={`h-5 w-5 shrink-0 ${active ? 'text-[#1D4ED8]' : 'text-[#64748B]'}`}
+                      />
+                      <span className="truncate">{tab.label}</span>
+                    </span>
                     {tab.badge !== undefined && (
                       <span
-                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums ${
-                          tab.badgeClass || 'bg-[#1C2026] text-white'
+                        className={`shrink-0 rounded-md px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                          tab.badgeTone || 'bg-[#F1F5F9] text-[#0F172A]'
                         }`}
                       >
                         {tab.badge}
@@ -809,146 +1185,48 @@ export default function App() {
                   </button>
                 );
               })}
-            </nav>
-          </div>
-        )}
-      </header>
 
-      {bannerMessage && (
-        <div className="border-b border-[#1E6B4B]/25 bg-[#EAF4EF] px-4 py-2 text-xs font-medium text-[#1E6B4B] lg:px-8">
-          <div className="mx-auto max-w-[1440px]">{bannerMessage}</div>
+              <div className="my-2 border-t border-[#E2E8F0] pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSurface('miniapp');
+                    setMobileMenuOpen(false);
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF]"
+                >
+                  <DeviceMobile weight="regular" className="h-5 w-5 shrink-0" />
+                  <span>Telegram Mini App</span>
+                </button>
+              </div>
+            </nav>
+
+            <div className="border-t border-[#E2E8F0] p-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setShowAuthModal(true);
+                }}
+                className="flex min-h-[48px] w-full items-center gap-3 rounded-xl bg-[#F8FAFC] px-3 py-2 text-left"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#1D4ED8] font-mono text-xs font-bold text-white">
+                  {getInitials(currentUser.fullName)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-semibold text-[#0F172A]">
+                    {currentUser.fullName}
+                  </span>
+                  <span className="block truncate text-[11px] text-[#64748B]">
+                    {ROLE_LABELS[currentUser.role]} · Сменить
+                  </span>
+                </span>
+                <UserSwitch weight="regular" className="h-4 w-4 shrink-0 text-[#64748B]" />
+              </button>
+            </div>
+          </div>
         </div>
       )}
-
-      {/* Main Content */}
-      <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 lg:px-8 lg:py-6">
-        {surface === 'miniapp' ? (
-          <TelegramMiniAppView
-            institutions={institutions}
-            selectedInstitutionId={selectedInstitutionId}
-            onSelectInstitution={handleSelectInstitution}
-            rooms={rooms}
-            keys={keys}
-            users={users}
-            schedule={schedule}
-            notifications={notifications}
-            currentUser={currentUser}
-            onIssueKey={handleIssueKey}
-            onTransferKey={handleTransferKey}
-            onReturnKey={handleReturnKey}
-            onCreateDefect={handleCreateDefect}
-            onSwitchToRoleModal={() => setShowAuthModal(true)}
-          />
-        ) : (
-          <>
-            {section === 'overview' && (
-              <OverviewRoomsView
-                institutions={institutions}
-                rooms={rooms}
-                keys={keys}
-                users={users}
-                schedule={schedule}
-                defects={defects}
-                auditLogs={auditLogs}
-                currentUser={currentUser}
-                selectedRoomId={selectedRoomId}
-                onSelectRoom={(room) => setSelectedRoomId(room.id)}
-                onOpenKeyAction={(mode, keyAsset) => setKeyModalState({ mode, keyAsset })}
-                onSendReminder={handleSendQuickReminder}
-                onOpenCreateRoom={() => setShowRoomCreate(true)}
-                onOpenAccess={() => setSection('access')}
-              />
-            )}
-
-            {section === 'keys' && (
-              <KeysConsoleView
-                institutions={institutions}
-                rooms={rooms}
-                keys={keys}
-                users={users}
-                currentUser={currentUser}
-                onOpenKeyAction={(mode, keyAsset) => setKeyModalState({ mode, keyAsset })}
-                onFlagOverdue={handleFlagOverdue}
-                onSendReminder={handleSendQuickReminder}
-              />
-            )}
-
-            {section === 'schedule' && (
-              <ScheduleView
-                institutions={institutions}
-                selectedInstitutionId={selectedInstitutionId}
-                rooms={rooms}
-                keys={keys}
-                users={users}
-                schedule={schedule}
-                currentUser={currentUser}
-                onCreateSlot={handleCreateScheduleSlot}
-                onMoveSlot={handleMoveScheduleSlot}
-                onDeleteSlot={handleDeleteScheduleSlot}
-                onOpenKeyAction={(mode, keyAsset) => setKeyModalState({ mode, keyAsset })}
-                onSendReminder={handleSendQuickReminder}
-              />
-            )}
-
-            {section === 'defects' && (
-              <DefectsView
-                institutions={institutions}
-                rooms={rooms}
-                users={users}
-                defects={defects}
-                currentUser={currentUser}
-                onOpenCreateDefect={() => {
-                  setDefectModalRoomId(rooms[0]?.id || null);
-                  setShowDefectCreate(true);
-                }}
-                onUpdateDefect={handleUpdateDefect}
-              />
-            )}
-
-            {section === 'notifications' && (
-              <NotificationsView
-                institutions={institutions}
-                selectedInstitutionId={selectedInstitutionId}
-                rooms={rooms}
-                users={users}
-                notifications={notifications}
-                currentUser={currentUser}
-                onMarkRead={handleMarkNotificationRead}
-                onMarkAllRead={handleMarkAllRead}
-                onCreateReminder={handleCreateReminder}
-              />
-            )}
-
-            {section === 'audit' && (
-              <AuditReportsView
-                institutions={institutions}
-                users={users}
-                keys={keys}
-                defects={defects}
-                auditLogs={auditLogs}
-                onExportCsv={() => roomFlowApi.downloadAuditCsv(selectedInstitutionId)}
-              />
-            )}
-
-            {section === 'access' && (
-              <AccessInstitutionsView
-                institutions={institutions}
-                users={users}
-                currentUser={currentUser}
-                onCreateInstitution={handleCreateInstitution}
-                onCreateUser={handleCreateUser}
-                onDeleteUser={handleDeleteUser}
-                onUpdateUserRole={handleUpdateUserRole}
-                onResetEmpty={handleResetEmpty}
-                telegramStatus={telegramStatus}
-                onConfigureTelegramBot={handleConfigureTelegramBot}
-                onDisconnectTelegramBot={handleDisconnectTelegramBot}
-                onOpenMiniAppSurface={() => setSurface('miniapp')}
-              />
-            )}
-          </>
-        )}
-      </main>
 
       {/* Drawers & Modals */}
       {selectedRoom && (

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { spawn, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,18 +11,117 @@ import {
   verifyPassword,
   type StoredUserRecord,
 } from './src/server/store.ts';
-import { telegramBotService } from './src/server/telegramBot.ts';
 import type {
   DefectCategory,
   DefectPriority,
   DefectStatus,
   RoomType,
+  TelegramBotStatus,
   UserRole,
 } from './src/types/roomflow.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
+const BOT_PORT = Number(process.env.BOT_PORT) || 8787;
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const BOT_INTERNAL_SECRET =
+  process.env.BOT_INTERNAL_SECRET || crypto.randomBytes(32).toString('hex');
 const DEMO_SWITCH_ENABLED = process.env.DISABLE_DEMO_SWITCH !== 'true';
+
+let pythonBotProcess: ChildProcess | null = null;
+let serverShuttingDown = false;
+
+function startPythonBotProcess(): void {
+  if (serverShuttingDown || pythonBotProcess) return;
+  const scriptPath = path.resolve(process.cwd(), 'bot', 'telegram_bot.py');
+  const child = spawn('python3', ['-u', scriptPath], {
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      BOT_PORT: String(BOT_PORT),
+      EXPRESS_INTERNAL_URL: `http://127.0.0.1:${PORT}`,
+      BOT_INTERNAL_SECRET,
+      PYTHONUNBUFFERED: '1',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  pythonBotProcess = child;
+
+  child.stdout?.on('data', (chunk: Buffer) => {
+    const line = chunk.toString('utf8').trim();
+    if (line) console.log(`[python-bot] ${line}`);
+  });
+  child.stderr?.on('data', (chunk: Buffer) => {
+    const line = chunk.toString('utf8').trim();
+    if (line) console.error(`[python-bot] ${line}`);
+  });
+  child.on('exit', (code) => {
+    pythonBotProcess = null;
+    if (!serverShuttingDown) {
+      console.error(`[python-bot] exited with code ${code ?? 'unknown'}, restarting in 1.5s...`);
+      setTimeout(() => startPythonBotProcess(), 1500);
+    }
+  });
+}
+
+function stopPythonBotProcess(): void {
+  serverShuttingDown = true;
+  if (pythonBotProcess && !pythonBotProcess.killed) {
+    pythonBotProcess.kill('SIGTERM');
+  }
+}
+
+process.on('SIGINT', () => {
+  stopPythonBotProcess();
+  process.exit(0);
+});
+process.on('SIGTERM', () => {
+  stopPythonBotProcess();
+  process.exit(0);
+});
+process.on('exit', () => {
+  stopPythonBotProcess();
+});
+
+async function callPythonBot<T>(
+  endpoint: string,
+  method: 'GET' | 'POST' = 'GET',
+  body?: Record<string, unknown>,
+): Promise<{ status: number; data: T }> {
+  const maxAttempts = 6;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${BOT_PORT}${endpoint}`, {
+        method,
+        headers: {
+          'X-Internal-Secret': BOT_INTERNAL_SECRET,
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = (await res.json()) as T;
+      return { status: res.status, data };
+    } catch (err) {
+      if (attempt < maxAttempts - 1) {
+        await new Promise((r) => setTimeout(r, 250));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error('Python bot service unavailable');
+}
+
+function requireInternalBotSecret(req: Request, res: Response, next: NextFunction): void {
+  const provided = req.header('x-internal-secret') || '';
+  const providedBuf = Buffer.from(provided, 'utf8');
+  const expectedBuf = Buffer.from(BOT_INTERNAL_SECRET, 'utf8');
+  if (providedBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(providedBuf, expectedBuf)) {
+    res.status(403).json({ error: 'Forbidden' });
+    return;
+  }
+  next();
+}
 
 interface TokenPayload {
   userId: string;
@@ -222,7 +322,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', async (req, res) => {
     const email = typeof req.body?.email === 'string' ? req.body.email : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const telegramInitData =
@@ -239,9 +339,20 @@ async function startServer() {
 
     let publicUser = toPublicUser(user);
     if (telegramInitData) {
-      const tgUser = telegramBotService.verifyWebAppInitData(telegramInitData);
-      if (tgUser) {
-        publicUser = roomFlowStore.linkTelegramAccount(user.id, tgUser.id, tgUser.username);
+      try {
+        const verified = await callPythonBot<{
+          valid: boolean;
+          user: { id: number; username?: string } | null;
+        }>('/verify-init-data', 'POST', { initData: telegramInitData });
+        if (verified.data.valid && verified.data.user) {
+          publicUser = roomFlowStore.linkTelegramAccount(
+            user.id,
+            verified.data.user.id,
+            verified.data.user.username,
+          );
+        }
+      } catch {
+        // Python bot unavailable during login
       }
     }
 
@@ -252,13 +363,25 @@ async function startServer() {
     });
   });
 
-  app.post('/api/auth/telegram-webapp', (req, res) => {
+  app.post('/api/auth/telegram-webapp', async (req, res) => {
     const initData = typeof req.body?.initData === 'string' ? req.body.initData : '';
     if (!initData) {
       res.status(400).json({ error: 'Отсутствуют данные Telegram WebApp' });
       return;
     }
-    const tgUser = telegramBotService.verifyWebAppInitData(initData);
+    let tgUser: { id: number; username?: string } | null = null;
+    try {
+      const verified = await callPythonBot<{
+        valid: boolean;
+        user: { id: number; username?: string } | null;
+      }>('/verify-init-data', 'POST', { initData });
+      if (verified.data.valid && verified.data.user) {
+        tgUser = verified.data.user;
+      }
+    } catch {
+      tgUser = null;
+    }
+
     if (!tgUser) {
       res.status(401).json({
         error: 'Не удалось проверить подпись Telegram Mini App. Убедитесь, что бот подключён.',
@@ -803,7 +926,29 @@ async function startServer() {
     },
   );
 
-  // Telegram Mini App Bot routes
+  // Internal bridge for Python Telegram Bot process
+  app.post('/api/internal/telegram/resolve-user', requireInternalBotSecret, (req, res) => {
+    const chatId = typeof req.body?.chatId === 'number' ? req.body.chatId : NaN;
+    const username = typeof req.body?.username === 'string' ? req.body.username : undefined;
+    if (!Number.isFinite(chatId)) {
+      res.status(400).json({ error: 'Invalid chatId' });
+      return;
+    }
+    const user = roomFlowStore.findOrLinkTelegramUser(chatId, username);
+    res.json({ user: user ? toPublicUser(user) : null });
+  });
+
+  app.post('/api/internal/telegram/summary', requireInternalBotSecret, (req, res) => {
+    const userId = typeof req.body?.userId === 'string' ? req.body.userId : '';
+    const user = roomFlowStore.findUserById(userId);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    res.json(roomFlowStore.getBotSummaryForUser(user));
+  });
+
+  // Telegram Mini App Bot routes (delegated exclusively to Python bot process)
   const getOriginHint = (req: Request): string | undefined => {
     const host = req.get('x-forwarded-host') || req.get('host');
     if (!host) return undefined;
@@ -811,8 +956,26 @@ async function startServer() {
     return `${proto}://${host}`;
   };
 
-  app.get('/api/telegram/status', requireAuth, (req: AuthedRequest, res) => {
-    res.json(telegramBotService.getStatus(getOriginHint(req)));
+  app.get('/api/telegram/status', requireAuth, async (req: AuthedRequest, res) => {
+    const originHint = getOriginHint(req);
+    try {
+      const qs = originHint ? `?originHint=${encodeURIComponent(originHint)}` : '';
+      const result = await callPythonBot<TelegramBotStatus>(`/status${qs}`, 'GET');
+      res.json(result.data);
+    } catch {
+      const fallbackBase =
+        process.env.APP_URL?.trim() || originHint || `http://localhost:${PORT}`;
+      res.json({
+        configured: Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim()),
+        connected: false,
+        botUsername: null,
+        botName: null,
+        mode: 'inactive',
+        miniAppUrl: `${fallbackBase.replace(/\/+$/, '')}/?surface=miniapp`,
+        source: process.env.TELEGRAM_BOT_TOKEN?.trim() ? 'env' : 'none',
+        lastError: 'Python-сервис бота запускается…',
+      } satisfies TelegramBotStatus);
+    }
   });
 
   app.post(
@@ -826,8 +989,18 @@ async function startServer() {
           res.status(400).json({ error: 'Укажите токен Telegram-бота от @BotFather' });
           return;
         }
-        const status = await telegramBotService.setRuntimeToken(token, getOriginHint(req));
-        res.json(status);
+        const result = await callPythonBot<TelegramBotStatus & { error?: string }>(
+          '/configure',
+          'POST',
+          { token, originHint: getOriginHint(req) || '' },
+        );
+        if (result.status >= 400) {
+          res.status(result.status).json({
+            error: result.data.error || 'Не удалось подключить Telegram-бота',
+          });
+          return;
+        }
+        res.json(result.data);
       } catch (err) {
         res.status(400).json({
           error: err instanceof Error ? err.message : 'Не удалось подключить Telegram-бота',
@@ -840,19 +1013,36 @@ async function startServer() {
     '/api/telegram/disconnect',
     requireAuth,
     requireRoles(['super_admin']),
-    (req: AuthedRequest, res) => {
-      res.json(telegramBotService.disconnectRuntime(getOriginHint(req)));
+    async (req: AuthedRequest, res) => {
+      try {
+        const result = await callPythonBot<TelegramBotStatus>('/disconnect', 'POST', {
+          originHint: getOriginHint(req) || '',
+        });
+        res.json(result.data);
+      } catch (err) {
+        res.status(500).json({
+          error: err instanceof Error ? err.message : 'Не удалось отключить бота',
+        });
+      }
     },
   );
 
   app.post('/api/telegram/webhook', async (req, res) => {
-    const secretHeader = req.header('x-telegram-bot-api-secret-token');
-    if (!telegramBotService.verifyWebhookSecret(secretHeader)) {
-      res.status(403).json({ error: 'Invalid webhook secret' });
-      return;
-    }
+    const secretHeader = req.header('x-telegram-bot-api-secret-token') || '';
     try {
-      await telegramBotService.handleUpdate(req.body, getOriginHint(req));
+      const result = await callPythonBot<{ ok?: boolean; error?: string }>(
+        '/webhook-update',
+        'POST',
+        {
+          secretHeader,
+          update: req.body,
+          originHint: getOriginHint(req) || '',
+        },
+      );
+      if (result.status === 403) {
+        res.status(403).json({ error: 'Invalid webhook secret' });
+        return;
+      }
     } catch {
       // Acknowledge update so Telegram doesn't retry endlessly
     }
@@ -907,9 +1097,17 @@ async function startServer() {
     });
   }
 
+  roomFlowStore.setNotificationListener((notification, recipient) => {
+    if (!recipient?.telegramChatId) return;
+    void callPythonBot('/notify', 'POST', {
+      chatId: recipient.telegramChatId,
+      text: `${notification.title}\n\n${notification.message}`,
+    }).catch(() => undefined);
+  });
+
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`RoomFlow server listening on http://0.0.0.0:${PORT}`);
-    void telegramBotService.initializeOnBoot();
+    startPythonBotProcess();
   });
 }
 
