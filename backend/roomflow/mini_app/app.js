@@ -213,7 +213,7 @@ function renderSchedule(data) {
       '</div><div class="timeline-details"><span class="schedule-room">⌂ ' + escapeHTML(item.room_name) +
       '</span><span>Преподаватель: <b>' + escapeHTML(item.teacher_name) + '</b></span>' +
       (item.group_name ? '<span>Группа: <b>' + escapeHTML(item.group_name) + '</b></span>' : "") +
-      '</div></div>' + (me.role === "admin" ? '<button class="action-button danger" data-delete="' + item.id + '">В архив</button>' : "") +
+      '</div></div>' + (me.role === "admin" ? '<button class="action-button danger" data-delete="' + item.id + '">Удалить</button>' : "") +
       '</article>';
   }).join("") || empty("На этот день занятий нет.", "▤");
 }
@@ -258,7 +258,7 @@ function renderSchedule(data) {
       '</div><div class="timeline-details"><span class="schedule-room">⌂ ' + escapeHTML(item.room_name) +
       '</span><span>Преподаватель: <b>' + escapeHTML(item.teacher_name) + '</b></span>' +
       (item.group_name ? '<span>Группа: <b>' + escapeHTML(item.group_name) + '</b></span>' : "") +
-      '</div></div>' + (me.role === "admin" ? '<button class="action-button danger" data-delete="' + item.id + '">В архив</button>' : "") +
+      '</div></div>' + (me.role === "admin" ? '<button class="action-button danger" data-delete="' + item.id + '">Удалить</button>' : "") +
       '</article>';
   }).join("") || empty("На этот день занятий нет.", "▤");
   document.querySelectorAll("#schedule-list [data-delete]").forEach(button => {
