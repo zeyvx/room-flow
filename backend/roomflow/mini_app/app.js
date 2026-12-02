@@ -369,7 +369,7 @@ async function load(name) {
       const statusText = held ? (own ? "Сейчас у вас" : "На руках у " + (key.holder_name || "сотрудника"))
         : pending && me.role !== "admin" ? "Запрос отправлен" : "Свободен";
       return '<article class="key-card ' + (held ? "key-held" : "key-free") + '">' +
-        '<div class="key-card-icon">' + (held ? "⌑" : "⌗") + '</div><div class="key-card-main">' +
+        '<div class="key-card-icon"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 8-8L22 6l-2 2 2 2-3 3-2-2-2 2"/></svg></div><div class="key-card-main">' +
         '<div class="key-card-title"><h3>' + escapeHTML(key.name) + '</h3><span class="status ' +
         (held ? "busy" : pending ? "pending" : "") + '">' + escapeHTML(statusText) +
         '</span></div><div class="key-card-meta"><span>' + escapeHTML(key.room_name) + '</span>' +
