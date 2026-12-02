@@ -6,7 +6,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qsl
 
-from fastapi import Header, HTTPException
+from fastapi import Header, HTTPException, Request
 from roomflow.config import ADMIN_ID, BOT_TOKEN, DEBUG
 from roomflow.database import connect
 
@@ -67,6 +67,7 @@ def create_session(user_id):
 
 
 def current_user(
+    request: Request,
     authorization: str = Header(default=""),
     x_telegram_init_data: str = Header(default=""),
     x_dev_user_id: str = Header(default=""),
@@ -89,10 +90,17 @@ def current_user(
     data = verify(x_telegram_init_data)
     if data:
         telegram_id = int(data["id"])
+        if telegram_id != ADMIN_ID:
+            raise HTTPException(401, "Войдите по логину и паролю")
         name = data.get("first_name", "Администратор")
-    elif DEBUG and x_dev_user_id.isdigit():
-        telegram_id = int(x_dev_user_id)
-        name = "Локальный пользователь"
+    elif (
+        DEBUG
+        and request.url.hostname in ("localhost", "127.0.0.1")
+        and x_dev_user_id == str(ADMIN_ID)
+        and ADMIN_ID
+    ):
+        telegram_id = ADMIN_ID
+        name = "Локальный администратор"
     else:
         raise HTTPException(401, "Войдите по логину и паролю")
 
