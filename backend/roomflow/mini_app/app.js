@@ -3,7 +3,6 @@ const desktopPlatform = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userA
 document.body.classList.toggle("desktop-platform", desktopPlatform);
 if (tg) {
   tg.ready();
-  tg.expand();
   if (tg.setHeaderColor) tg.setHeaderColor("#f5f7fb");
   if (tg.setBackgroundColor) tg.setBackgroundColor("#f5f7fb");
 }
@@ -329,10 +328,11 @@ async function load(name) {
     });
     document.querySelectorAll("[data-delete-room]").forEach(button => {
       button.onclick = () => run(async () => {
-        if (!confirm("Удалить этот кабинет?")) return;
+        if (!confirm("Убрать кабинет из активного списка? Его ключи и история сохранятся. Выданные ключи сначала нужно вернуть.")) return;
         await api("/rooms/" + button.dataset.deleteRoom, { method: "DELETE" });
         await load("rooms");
-        showMessage("Кабинет удалён.", "success");
+        await prepareLookups();
+        showMessage("Кабинет убран из списка. История сохранена.", "success");
       });
     });
   }
@@ -397,10 +397,10 @@ async function load(name) {
     });
     document.querySelectorAll("[data-delete-key]").forEach(button => {
       button.onclick = () => run(async () => {
-        if (!confirm("Удалить этот ключ?")) return;
+        if (!confirm("Убрать ключ из активного списка? История выдач останется в журнале. Если ключ выдан, сначала верните его.")) return;
         await api("/keys/" + button.dataset.deleteKey, { method: "DELETE" });
         await load("keys");
-        showMessage("Ключ удалён.", "success");
+        showMessage("Ключ убран из списка. История сохранена.", "success");
       });
     });
     document.querySelectorAll("[data-request-key]").forEach(button => {
@@ -642,10 +642,43 @@ $("#logout-button").addEventListener("click", async () => {
   showLogin();
 });
 
-$("#expand-button").addEventListener("click", () => {
-  if (tg && typeof tg.requestFullscreen === "function") tg.requestFullscreen();
-  else if (tg && typeof tg.expand === "function") tg.expand();
+function updateFullscreenButton() {
+  const button = $("#expand-button");
+  const active = Boolean((tg && tg.isFullscreen) || document.fullscreenElement);
+  button.title = active ? "Вернуться к обычному окну" : "Открыть на весь экран";
+  button.setAttribute("aria-label", button.title);
+  button.setAttribute("aria-pressed", String(active));
+  button.classList.toggle("is-fullscreen", active);
+}
+
+$("#expand-button").addEventListener("click", async () => {
+  const button = $("#expand-button");
+  button.disabled = true;
+  try {
+    if (tg && typeof tg.requestFullscreen === "function" && typeof tg.exitFullscreen === "function") {
+      if (tg.isFullscreen) tg.exitFullscreen();
+      else tg.requestFullscreen();
+    } else if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else if (document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    } else {
+      showMessage("Полноэкранный режим не поддерживается этим браузером.");
+    }
+  } catch (error) {
+    showMessage("Не удалось переключить режим экрана: " + (error.message || "операция отклонена"));
+  } finally {
+    button.disabled = false;
+    updateFullscreenButton();
+  }
 });
+
+if (tg && typeof tg.onEvent === "function") {
+  tg.onEvent("fullscreenChanged", updateFullscreenButton);
+  tg.onEvent("fullscreenFailed", () => showMessage("Telegram не разрешил полноэкранный режим."));
+}
+document.addEventListener("fullscreenchange", updateFullscreenButton);
+updateFullscreenButton();
 
 startApp();
 
