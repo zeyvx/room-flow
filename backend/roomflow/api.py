@@ -114,9 +114,9 @@ def me(user=Depends(current_user)):
 def dashboard(user=Depends(current_user)):
     with connect() as db:
         return {
-            "rooms": db.execute("SELECT COUNT(*) FROM rooms").fetchone()[0],
-            "keys": db.execute("SELECT COUNT(*) FROM keys").fetchone()[0],
-            "free_keys": db.execute("SELECT COUNT(*) FROM keys WHERE holder_id IS NULL").fetchone()[0],
+            "rooms": db.execute("SELECT COUNT(*) FROM rooms WHERE active=1").fetchone()[0],
+            "keys": db.execute("SELECT COUNT(*) FROM keys WHERE active=1").fetchone()[0],
+            "free_keys": db.execute("SELECT COUNT(*) FROM keys WHERE active=1 AND holder_id IS NULL").fetchone()[0],
             "teachers": db.execute("SELECT COUNT(*) FROM users WHERE active=1").fetchone()[0],
             "issues": db.execute("SELECT COUNT(*) FROM issues WHERE status='new'").fetchone()[0],
         }
@@ -126,7 +126,7 @@ def dashboard(user=Depends(current_user)):
 def rooms(user=Depends(current_user)):
     with connect() as db:
         return [dict(row) for row in db.execute(
-            "SELECT rooms.*,COUNT(keys.id) keys_count FROM rooms LEFT JOIN keys ON keys.room_id=rooms.id GROUP BY rooms.id ORDER BY rooms.name"
+            "SELECT rooms.*,COUNT(keys.id) keys_count FROM rooms LEFT JOIN keys ON keys.room_id=rooms.id AND keys.active=1 WHERE rooms.active=1 GROUP BY rooms.id ORDER BY rooms.name"
         )]
 
 
@@ -147,7 +147,7 @@ def update_room(room_id: int, data: RoomData, user=Depends(current_user)):
     admin(user)
     with connect() as db:
         result = db.execute(
-            "UPDATE rooms SET name=?,floor=?,description=? WHERE id=?",
+            "UPDATE rooms SET name=?,floor=?,description=? WHERE id=? AND active=1",
             (data.name, data.floor, data.description, room_id),
         )
         if result.rowcount == 0:
@@ -160,25 +160,27 @@ def update_room(room_id: int, data: RoomData, user=Depends(current_user)):
 def delete_room(room_id: int, user=Depends(current_user)):
     admin(user)
     with connect() as db:
-        room = db.execute("SELECT id FROM rooms WHERE id=?", (room_id,)).fetchone()
+        room = db.execute("SELECT id FROM rooms WHERE id=? AND active=1", (room_id,)).fetchone()
         if not room:
-            raise HTTPException(404, "Кабинет не найден")
-        used = db.execute(
-            "SELECT (SELECT COUNT(*) FROM keys WHERE room_id=?) + (SELECT COUNT(*) FROM schedule WHERE room_id=?)",
-            (room_id, room_id),
+            raise HTTPException(404, "Кабинет не найден или уже убран из списка")
+        held = db.execute(
+            "SELECT COUNT(*) FROM keys WHERE room_id=? AND active=1 AND holder_id IS NOT NULL",
+            (room_id,),
         ).fetchone()[0]
-        if used:
-            raise HTTPException(409, "Нельзя удалить кабинет: к нему привязаны ключи или занятия")
-        db.execute("DELETE FROM rooms WHERE id=?", (room_id,))
+        if held:
+            raise HTTPException(409, "Нельзя убрать кабинет: сначала верните все выданные ключи")
+        db.execute("UPDATE key_requests SET status='rejected',handled_by=?,handled_at=datetime('now') WHERE status='pending' AND key_id IN (SELECT id FROM keys WHERE room_id=?)", (user["id"], room_id))
+        db.execute("UPDATE keys SET active=0 WHERE room_id=?", (room_id,))
+        db.execute("UPDATE rooms SET active=0 WHERE id=?", (room_id,))
         db.commit()
-    return {"status": "ok"}
+    return {"status": "archived", "message": "Кабинет убран из активного списка. История сохранена."}
 
 
 @app.get("/api/keys")
 def keys(user=Depends(current_user)):
     with connect() as db:
         return [dict(row) for row in db.execute(
-            "SELECT keys.*,rooms.name room_name,users.name holder_name FROM keys JOIN rooms ON rooms.id=keys.room_id LEFT JOIN users ON users.id=keys.holder_id ORDER BY rooms.name,keys.name"
+            "SELECT keys.*,rooms.name room_name,users.name holder_name FROM keys JOIN rooms ON rooms.id=keys.room_id LEFT JOIN users ON users.id=keys.holder_id WHERE keys.active=1 AND rooms.active=1 ORDER BY rooms.name,keys.name"
         )]
 
 
@@ -186,6 +188,9 @@ def keys(user=Depends(current_user)):
 def add_key(data: KeyData, user=Depends(current_user)):
     admin(user)
     with connect() as db:
+        room = db.execute("SELECT id FROM rooms WHERE id=? AND active=1", (data.room_id,)).fetchone()
+        if not room:
+            raise HTTPException(400, "Выберите действующий кабинет")
         cur = db.execute("INSERT INTO keys(name,room_id) VALUES(?,?)", (data.name, data.room_id))
         db.commit()
         return {"id": cur.lastrowid}
@@ -196,7 +201,7 @@ def update_key(key_id: int, data: KeyData, user=Depends(current_user)):
     admin(user)
     with connect() as db:
         result = db.execute(
-            "UPDATE keys SET name=?,room_id=? WHERE id=?",
+            "UPDATE keys SET name=?,room_id=? WHERE id=? AND active=1",
             (data.name, data.room_id, key_id),
         )
         if result.rowcount == 0:
@@ -209,24 +214,21 @@ def update_key(key_id: int, data: KeyData, user=Depends(current_user)):
 def delete_key(key_id: int, user=Depends(current_user)):
     admin(user)
     with connect() as db:
-        key = db.execute("SELECT holder_id FROM keys WHERE id=?", (key_id,)).fetchone()
+        key = db.execute("SELECT holder_id FROM keys WHERE id=? AND active=1", (key_id,)).fetchone()
         if not key:
-            raise HTTPException(404, "Ключ не найден")
+            raise HTTPException(404, "Ключ не найден или уже убран из списка")
         if key["holder_id"] is not None:
-            raise HTTPException(409, "Сначала верните ключ")
-        events = db.execute("SELECT COUNT(*) FROM key_events WHERE key_id=?", (key_id,)).fetchone()[0]
-        requests = db.execute("SELECT COUNT(*) FROM key_requests WHERE key_id=?", (key_id,)).fetchone()[0]
-        if events or requests:
-            raise HTTPException(409, "Нельзя удалить ключ с историей выдач или запросов")
-        db.execute("DELETE FROM keys WHERE id=?", (key_id,))
+            raise HTTPException(409, "Сначала верните ключ сотруднику, затем уберите его")
+        db.execute("UPDATE key_requests SET status='rejected',handled_by=?,handled_at=datetime('now') WHERE key_id=? AND status='pending'", (user["id"], key_id))
+        db.execute("UPDATE keys SET active=0 WHERE id=?", (key_id,))
         db.commit()
-    return {"status": "ok"}
+    return {"status": "archived", "message": "Ключ убран из активного списка. История выдач сохранена."}
 
 
 @app.post("/api/keys/{key_id}/request")
 def request_key(key_id: int, user=Depends(current_user)):
     with connect() as db:
-        key = db.execute("SELECT holder_id FROM keys WHERE id=?", (key_id,)).fetchone()
+        key = db.execute("SELECT keys.holder_id FROM keys JOIN rooms ON rooms.id=keys.room_id WHERE keys.id=? AND keys.active=1 AND rooms.active=1", (key_id,)).fetchone()
         if not key:
             raise HTTPException(404, "Ключ не найден")
         if key["holder_id"] is not None:
@@ -252,7 +254,7 @@ def my_key_requests(user=Depends(current_user)):
             """SELECT key_requests.*,keys.name key_name,rooms.name room_name
             FROM key_requests JOIN keys ON keys.id=key_requests.key_id
             JOIN rooms ON rooms.id=keys.room_id
-            WHERE key_requests.user_id=? AND key_requests.status='pending'
+            WHERE key_requests.user_id=? AND key_requests.status='pending' AND keys.active=1 AND rooms.active=1
             ORDER BY key_requests.id DESC""",
             (user["id"],),
         )]
@@ -268,7 +270,7 @@ def key_requests(user=Depends(current_user)):
             JOIN keys ON keys.id=key_requests.key_id
             JOIN rooms ON rooms.id=keys.room_id
             JOIN users ON users.id=key_requests.user_id
-            WHERE key_requests.status='pending'
+            WHERE key_requests.status='pending' AND keys.active=1 AND rooms.active=1
             ORDER BY key_requests.id"""
         )]
 
@@ -397,7 +399,7 @@ def update_user(user_id: int, data: UserUpdate, user=Depends(current_user)):
 def schedule(user=Depends(current_user)):
     with connect() as db:
         return [dict(row) for row in db.execute(
-            "SELECT schedule.*,rooms.name room_name,users.name teacher_name FROM schedule JOIN rooms ON rooms.id=schedule.room_id JOIN users ON users.id=schedule.teacher_id ORDER BY weekday,start_time"
+            "SELECT schedule.*,rooms.name room_name,users.name teacher_name FROM schedule JOIN rooms ON rooms.id=schedule.room_id JOIN users ON users.id=schedule.teacher_id WHERE rooms.active=1 ORDER BY weekday,start_time"
         )]
 
 
@@ -407,6 +409,9 @@ def add_lesson(data: LessonData, user=Depends(current_user)):
     if data.start_time >= data.end_time:
         raise HTTPException(400, "Время окончания должно быть позже начала")
     with connect() as db:
+        room = db.execute("SELECT id FROM rooms WHERE id=? AND active=1", (data.room_id,)).fetchone()
+        if not room:
+            raise HTTPException(400, "Выберите действующий кабинет")
         overlap = db.execute(
             "SELECT id FROM schedule WHERE room_id=? AND weekday=? AND start_time<? AND end_time>?",
             (data.room_id, data.weekday, data.end_time, data.start_time),
