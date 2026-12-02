@@ -10,6 +10,8 @@ if (tg) {
 
 let token = sessionStorage.getItem("roomflow_token") || "";
 let me = null;
+let currentTheme = localStorage.getItem("roomflow_theme") || "light";
+document.documentElement.dataset.theme = currentTheme;
 let rooms = [];
 let users = [];
 const days = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
@@ -107,6 +109,21 @@ $("#edit-dialog-cancel").addEventListener("click", closeEditor);
 $("#edit-dialog").addEventListener("click", event => {
   if (event.target === $("#edit-dialog")) closeEditor();
 });
+
+
+function applyTheme(theme) {
+  currentTheme = theme;
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem("roomflow_theme", theme);
+  const button = $("#theme-toggle");
+  if (button) {
+    button.textContent = theme === "dark" ? "☀" : "◐";
+    button.title = theme === "dark" ? "Включить светлую тему" : "Включить тёмную тему";
+    button.setAttribute("aria-label", button.title);
+  }
+}
+$("#theme-toggle").addEventListener("click", () => applyTheme(currentTheme === "dark" ? "light" : "dark"));
+applyTheme(currentTheme);
 
 function showLogin(message = "") {
   $("#app").classList.add("hidden");
