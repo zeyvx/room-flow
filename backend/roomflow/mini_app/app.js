@@ -160,8 +160,34 @@ async function load(name) {
       '</h3><div class="room-meta"><span class="pill">' + escapeHTML(room.floor || "Этаж не указан") +
       '</span><span class="pill">Ключей: ' + escapeHTML(room.keys_count) +
       "</span></div>" + (room.description ? '<small class="item-sub">' + escapeHTML(room.description) + "</small>" : "") +
+      (me.role === "admin" ? '<div class="item-actions room-actions"><button class="action-button neutral" data-edit-room="' + room.id + '">Изменить</button><button class="action-button danger" data-delete-room="' + room.id + '">Удалить</button></div>' : "") +
       "</article>"
     ).join("") || empty("Кабинетов пока нет.", "▦");
+    document.querySelectorAll("[data-edit-room]").forEach(button => {
+      button.onclick = () => run(async () => {
+        const room = rooms.find(item => item.id === Number(button.dataset.editRoom));
+        const name = prompt("Название кабинета:", room.name);
+        if (name === null) return;
+        const floor = prompt("Этаж:", room.floor || "");
+        if (floor === null) return;
+        const description = prompt("Описание:", room.description || "");
+        if (description === null) return;
+        await api("/rooms/" + room.id, {
+          method: "PATCH",
+          body: JSON.stringify({ name: name.trim(), floor, description })
+        });
+        await load("rooms");
+        showMessage("Кабинет обновлён.", "success");
+      });
+    });
+    document.querySelectorAll("[data-delete-room]").forEach(button => {
+      button.onclick = () => run(async () => {
+        if (!confirm("Удалить этот кабинет?")) return;
+        await api("/rooms/" + button.dataset.deleteRoom, { method: "DELETE" });
+        await load("rooms");
+        showMessage("Кабинет удалён.", "success");
+      });
+    });
   }
 
   if (name === "keys") {
@@ -176,9 +202,31 @@ async function load(name) {
         (key.holder_id
           ? (canReturn ? '<button class="action-button" data-return="' + key.id + '">Вернуть</button>' : "")
           : '<button class="action-button" data-take="' + key.id + '">Получить ключ</button>') +
+        (me.role === "admin" ? '<button class="action-button neutral" data-edit-key="' + key.id + '">Изменить</button><button class="action-button danger" data-delete-key="' + key.id + '">Удалить</button>' : "") +
         "</div></article>";
     }).join("") || empty("Ключей пока нет.", "⌑");
 
+    document.querySelectorAll("[data-edit-key]").forEach(button => {
+      button.onclick = () => run(async () => {
+        const key = data.find(item => item.id === Number(button.dataset.editKey));
+        const name = prompt("Название ключа:", key.name);
+        if (name === null) return;
+        await api("/keys/" + key.id, {
+          method: "PATCH",
+          body: JSON.stringify({ name: name.trim(), room_id: key.room_id })
+        });
+        await load("keys");
+        showMessage("Ключ обновлён.", "success");
+      });
+    });
+    document.querySelectorAll("[data-delete-key]").forEach(button => {
+      button.onclick = () => run(async () => {
+        if (!confirm("Удалить этот ключ?")) return;
+        await api("/keys/" + button.dataset.deleteKey, { method: "DELETE" });
+        await load("keys");
+        showMessage("Ключ удалён.", "success");
+      });
+    });
     document.querySelectorAll("[data-take]").forEach(button => {
       button.onclick = () => run(async () => {
         await api("/keys/" + button.dataset.take + "/checkout", { method: "POST" });
