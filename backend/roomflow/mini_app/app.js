@@ -73,6 +73,41 @@ function statCard(label, value, icon, tone, note) {
     '</b><small class="stat-note">' + note + "</small></article>";
 }
 
+function openEditor(title, fields, save) {
+  const dialog = $("#edit-dialog");
+  $("#edit-dialog-title").textContent = title;
+  $("#edit-dialog-fields").innerHTML = fields.map(field => {
+    const label = '<label>' + escapeHTML(field.label);
+    if (field.options) {
+      return label + '<select name="' + escapeHTML(field.name) + '">' +
+        field.options.map(option => '<option value="' + escapeHTML(option.value) + '"' +
+          (String(option.value) === String(field.value) ? " selected" : "") + ">" +
+          escapeHTML(option.label) + "</option>").join("") + "</select></label>";
+    }
+    return label + '<input name="' + escapeHTML(field.name) + '" type="' +
+      escapeHTML(field.type || "text") + '" value="' + escapeHTML(field.value || "") +
+      '" ' + (field.required === false ? "" : "required") + '></label>';
+  }).join("");
+  dialog.showModal();
+  $("#edit-dialog-form").onsubmit = event => {
+    event.preventDefault();
+    run(async () => {
+      const data = values(event.currentTarget);
+      await save(data);
+      dialog.close();
+      showMessage("Изменения сохранены.", "success");
+    });
+  };
+}
+function closeEditor() {
+  $("#edit-dialog").close();
+}
+$("#edit-dialog-close").addEventListener("click", closeEditor);
+$("#edit-dialog-cancel").addEventListener("click", closeEditor);
+$("#edit-dialog").addEventListener("click", event => {
+  if (event.target === $("#edit-dialog")) closeEditor();
+});
+
 function showLogin(message = "") {
   $("#app").classList.add("hidden");
   $("#login-screen").classList.remove("hidden");
@@ -254,18 +289,14 @@ async function load(name) {
     document.querySelectorAll("[data-edit-room]").forEach(button => {
       button.onclick = () => run(async () => {
         const room = rooms.find(item => item.id === Number(button.dataset.editRoom));
-        const name = prompt("Название кабинета:", room.name);
-        if (name === null) return;
-        const floor = prompt("Этаж:", room.floor || "");
-        if (floor === null) return;
-        const description = prompt("Описание:", room.description || "");
-        if (description === null) return;
-        await api("/rooms/" + room.id, {
-          method: "PATCH",
-          body: JSON.stringify({ name: name.trim(), floor, description })
+        openEditor("Изменить кабинет", [
+          { name: "name", label: "Название кабинета", value: room.name },
+          { name: "floor", label: "Этаж", value: room.floor || "", required: false },
+          { name: "description", label: "Описание", value: room.description || "", required: false }
+        ], async data => {
+          await api("/rooms/" + room.id, { method: "PATCH", body: JSON.stringify(data) });
+          await load("rooms");
         });
-        await load("rooms");
-        showMessage("Кабинет обновлён.", "success");
       });
     });
     document.querySelectorAll("[data-delete-room]").forEach(button => {
@@ -324,11 +355,16 @@ async function load(name) {
     document.querySelectorAll("[data-edit-key]").forEach(button => {
       button.onclick = () => run(async () => {
         const key = data.find(item => item.id === Number(button.dataset.editKey));
-        const name = prompt("Название ключа:", key.name);
-        if (name === null) return;
-        await api("/keys/" + key.id, { method: "PATCH", body: JSON.stringify({ name: name.trim(), room_id: key.room_id }) });
-        await load("keys");
-        showMessage("Ключ обновлён.", "success");
+        openEditor("Изменить ключ", [
+          { name: "name", label: "Название ключа", value: key.name },
+          { name: "room_id", label: "Кабинет", value: key.room_id, options: rooms.map(room => ({ value: room.id, label: room.name })) }
+        ], async formData => {
+          await api("/keys/" + key.id, {
+            method: "PATCH",
+            body: JSON.stringify({ name: formData.name.trim(), room_id: Number(formData.room_id) })
+          });
+          await load("keys");
+        });
       });
     });
     document.querySelectorAll("[data-delete-key]").forEach(button => {
@@ -440,13 +476,16 @@ if (name === "issues") {
     });
     document.querySelectorAll("[data-reset]").forEach(button => {
       button.onclick = () => run(async () => {
-        const password = prompt("Введите новый пароль (не менее 8 символов):");
-        if (!password) return;
-        if (password.length < 8) throw new Error("Пароль должен содержать не менее 8 символов");
-        await api("/users/" + button.dataset.reset, {
-          method: "PATCH", body: JSON.stringify({ password })
+        const target = users.find(item => item.id === Number(button.dataset.reset));
+        openEditor("Сбросить пароль: " + target.name, [
+          { name: "password", label: "Новый пароль (не менее 8 символов)", type: "password" }
+        ], async formData => {
+          if (formData.password.length < 8) throw new Error("Пароль должен содержать не менее 8 символов");
+          await api("/users/" + target.id, {
+            method: "PATCH", body: JSON.stringify({ password: formData.password })
+          });
+          showMessage("Пароль обновлён. Передайте новый пароль сотруднику.", "success");
         });
-        showMessage("Пароль обновлён. Передайте новый пароль сотруднику.", "success");
       });
     });
   }
