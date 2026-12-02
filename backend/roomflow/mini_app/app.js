@@ -77,8 +77,14 @@ function statCard(label, value, icon, tone, note) {
 
 function openEditor(title, fields, save) {
   const dialog = $("#edit-dialog");
-  $("#edit-dialog-title").textContent = title;
-  $("#edit-dialog-fields").innerHTML = fields.map(field => {
+  const titleElement = $("#edit-dialog-title");
+  const fieldsElement = $("#edit-dialog-fields");
+  if (!dialog || !titleElement || !fieldsElement) {
+    showMessage("Не удалось открыть форму: элементы окна редактирования не найдены.");
+    return;
+  }
+  titleElement.textContent = title;
+  fieldsElement.innerHTML = fields.map(field => {
     const label = '<label>' + escapeHTML(field.label);
     if (field.options) {
       return label + '<select name="' + escapeHTML(field.name) + '">' +
@@ -244,21 +250,26 @@ async function load(name) {
     const outgoing = me.role === "admin" ? [] : await api("/key-transfers/outgoing");
     $("#key-total").textContent = data.length + " ключей";
 
-    $("#incoming-transfers").classList.toggle("hidden", !incoming.length);
-    $("#incoming-transfer-list").innerHTML = incoming.map(item =>
+    const incomingPanel = $("#incoming-transfers");
+    const incomingList = $("#incoming-transfer-list");
+    if (incomingPanel && incomingList) incomingPanel.classList.toggle("hidden", !incoming.length);
+    if (incomingList) incomingList.innerHTML = incoming.map(item =>
       '<article class="request-card"><div class="request-person"><span class="request-avatar">↙</span><div><b>' +
       escapeHTML(item.sender_name) + '</b><small>Передаёт ' + escapeHTML(item.key_name) + ' · ' +
       escapeHTML(item.room_name) + '</small></div></div><button class="action-button" data-confirm-transfer="' +
       item.id + '">Подтвердить получение</button></article>'
     ).join("");
-    $("#outgoing-transfers").classList.toggle("hidden", !outgoing.length);
-    $("#outgoing-transfer-list").innerHTML = outgoing.map(item =>
+    const outgoingPanel = $("#outgoing-transfers");
+    const outgoingList = $("#outgoing-transfer-list");
+    if (outgoingPanel && outgoingList) outgoingPanel.classList.toggle("hidden", !outgoing.length);
+    if (outgoingList) outgoingList.innerHTML = outgoing.map(item =>
       '<article class="request-card"><div class="request-person"><span class="request-avatar">…</span><div><b>' +
       escapeHTML(item.key_name) + '</b><small>Ожидает подтверждения от ' + escapeHTML(item.recipient_name) +
       '</small></div></div><span class="status pending">Ожидает</span></article>'
     ).join("");
 
-    $("#key-list").innerHTML = data.map(key => {
+    const keyList = $("#key-list");
+    if (keyList) keyList.innerHTML = data.map(key => {
       const own = key.holder_id === me.id;
       const held = Boolean(key.holder_id);
       return '<article class="key-card ' + (held ? "key-held" : "key-free") + '">' +
@@ -367,8 +378,10 @@ async function load(name) {
 
   if (name === "users" && me.role === "admin") {
     users = await api("/users");
-    $("#user-total").textContent = users.length + " записей";
-    $("#user-list").innerHTML = users.map(user =>
+    const userTotal = $("#user-total");
+    const userList = $("#user-list");
+    if (userTotal) userTotal.textContent = users.length + " записей";
+    if (userList) userList.innerHTML = users.map(user =>
       '<article class="list-item"><div class="item-main"><h3 class="item-title">' +
       escapeHTML(user.name) + '</h3><small class="item-sub">' +
       (user.username ? "Логин: " + escapeHTML(user.username) : "Вход через Telegram") +
@@ -423,6 +436,10 @@ async function refreshUsers() {
 
 function submit(formSelector, endpoint, convert, after) {
   const form = $(formSelector);
+  if (!form) {
+    console.warn("RoomFlow: форма не найдена:", formSelector);
+    return;
+  }
   form.onsubmit = event => {
     event.preventDefault();
     run(async () => {
