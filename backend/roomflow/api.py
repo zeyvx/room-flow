@@ -43,6 +43,14 @@ class KeyData(BaseModel):
     room_id: int
 
 
+class KeyAssignData(BaseModel):
+    user_id: int
+
+
+class KeyTransferData(BaseModel):
+    user_id: int
+
+
 class UserData(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     username: str = Field(min_length=3, max_length=32)
@@ -305,6 +313,95 @@ def review_key_request(request_id: int, status: str, user=Depends(current_user))
         )
         db.commit()
     return {"status": status}
+
+
+@app.post("/api/keys/{key_id}/assign")
+def assign_key(key_id: int, data: KeyAssignData, user=Depends(current_user)):
+    admin(user)
+    with connect() as db:
+        key = db.execute("SELECT holder_id FROM keys WHERE id=? AND active=1", (key_id,)).fetchone()
+        employee = db.execute("SELECT id FROM users WHERE id=? AND active=1 AND role='teacher'", (data.user_id,)).fetchone()
+        if not key:
+            raise HTTPException(404, "Ключ не найден")
+        if not employee:
+            raise HTTPException(400, "Выберите активного сотрудника")
+        if key["holder_id"] is not None:
+            raise HTTPException(409, "Ключ уже находится у сотрудника")
+        db.execute("UPDATE keys SET holder_id=? WHERE id=?", (data.user_id, key_id))
+        add_event(db, key_id, data.user_id, "checkout")
+        db.commit()
+    return {"status": "assigned"}
+
+
+@app.post("/api/keys/{key_id}/transfer")
+def transfer_key(key_id: int, data: KeyTransferData, user=Depends(current_user)):
+    with connect() as db:
+        key = db.execute("SELECT holder_id FROM keys WHERE id=? AND active=1", (key_id,)).fetchone()
+        recipient = db.execute("SELECT id FROM users WHERE id=? AND active=1 AND role='teacher'", (data.user_id,)).fetchone()
+        if not key:
+            raise HTTPException(404, "Ключ не найден")
+        if key["holder_id"] != user["id"]:
+            raise HTTPException(403, "Передать ключ может только его текущий держатель")
+        if not recipient or data.user_id == user["id"]:
+            raise HTTPException(400, "Выберите другого активного сотрудника")
+        pending = db.execute("SELECT id FROM key_transfers WHERE key_id=? AND status='pending'", (key_id,)).fetchone()
+        if pending:
+            raise HTTPException(409, "Для этого ключа уже ожидается подтверждение передачи")
+        db.execute(
+            "INSERT INTO key_transfers(key_id,from_user_id,to_user_id,status,created_at) VALUES(?,?,?,'pending',datetime('now'))",
+            (key_id, user["id"], data.user_id),
+        )
+        db.commit()
+    return {"status": "pending"}
+
+
+@app.get("/api/key-transfers/incoming")
+def incoming_key_transfers(user=Depends(current_user)):
+    with connect() as db:
+        return [dict(row) for row in db.execute(
+            """SELECT key_transfers.*,keys.name key_name,rooms.name room_name,
+            sender.name sender_name FROM key_transfers
+            JOIN keys ON keys.id=key_transfers.key_id
+            JOIN rooms ON rooms.id=keys.room_id
+            JOIN users sender ON sender.id=key_transfers.from_user_id
+            WHERE key_transfers.to_user_id=? AND key_transfers.status='pending'
+            AND keys.active=1 AND rooms.active=1 ORDER BY key_transfers.id DESC""",
+            (user["id"],),
+        )]
+
+
+@app.get("/api/key-transfers/outgoing")
+def outgoing_key_transfers(user=Depends(current_user)):
+    with connect() as db:
+        return [dict(row) for row in db.execute(
+            """SELECT key_transfers.*,keys.name key_name,rooms.name room_name,
+            recipient.name recipient_name FROM key_transfers
+            JOIN keys ON keys.id=key_transfers.key_id
+            JOIN rooms ON rooms.id=keys.room_id
+            JOIN users recipient ON recipient.id=key_transfers.to_user_id
+            WHERE key_transfers.from_user_id=? AND key_transfers.status='pending'
+            ORDER BY key_transfers.id DESC""",
+            (user["id"],),
+        )]
+
+
+@app.post("/api/key-transfers/{transfer_id}/confirm")
+def confirm_key_transfer(transfer_id: int, user=Depends(current_user)):
+    with connect() as db:
+        transfer = db.execute(
+            "SELECT * FROM key_transfers WHERE id=? AND to_user_id=? AND status='pending'",
+            (transfer_id, user["id"]),
+        ).fetchone()
+        if not transfer:
+            raise HTTPException(404, "Передача не найдена или уже подтверждена")
+        key = db.execute("SELECT holder_id FROM keys WHERE id=? AND active=1", (transfer["key_id"],)).fetchone()
+        if not key or key["holder_id"] != transfer["from_user_id"]:
+            raise HTTPException(409, "Текущий держатель ключа изменился. Обновите список ключей.")
+        db.execute("UPDATE keys SET holder_id=? WHERE id=?", (user["id"], transfer["key_id"]))
+        db.execute("UPDATE key_transfers SET status='confirmed',confirmed_at=datetime('now') WHERE id=?", (transfer_id,))
+        add_event(db, transfer["key_id"], user["id"], "transfer")
+        db.commit()
+    return {"status": "confirmed"}
 
 
 @app.post("/api/keys/{key_id}/checkout")
