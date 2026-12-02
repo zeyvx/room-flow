@@ -3,6 +3,7 @@ const desktopPlatform = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userA
 document.body.classList.toggle("desktop-platform", desktopPlatform);
 if (tg) {
   tg.ready();
+  tg.expand();
   if (tg.setHeaderColor) tg.setHeaderColor("#f5f7fb");
   if (tg.setBackgroundColor) tg.setBackgroundColor("#f5f7fb");
 }
