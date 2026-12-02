@@ -58,6 +58,17 @@ def init_db():
         );
         CREATE INDEX IF NOT EXISTS idx_key_requests_status ON key_requests(status);
 
+        CREATE TABLE IF NOT EXISTS key_transfers (
+            id INTEGER PRIMARY KEY,
+            key_id INTEGER NOT NULL REFERENCES keys(id),
+            from_user_id INTEGER NOT NULL REFERENCES users(id),
+            to_user_id INTEGER NOT NULL REFERENCES users(id),
+            status TEXT NOT NULL DEFAULT 'pending',
+            created_at TEXT NOT NULL,
+            confirmed_at TEXT DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_key_transfers_recipient ON key_transfers(to_user_id,status);
+
         CREATE TABLE IF NOT EXISTS schedule (
             id INTEGER PRIMARY KEY,
             room_id INTEGER NOT NULL REFERENCES rooms(id),
