@@ -140,6 +140,49 @@ async function prepareLookups() {
   if (me.role === "admin") await refreshUsers();
 }
 
+function reviewKeyRequest(id, status) {
+  return run(async () => {
+    await api("/key-requests/" + id + "?status=" + status, { method: "PATCH" });
+    await load("keys");
+    showMessage(status === "approved" ? "Ключ выдан сотруднику." : "Запрос отклонён.", "success");
+  });
+}
+
+function renderSchedule(data) {
+  const now = new Date();
+  const today = (now.getDay() + 6) % 7;
+  const currentTime = now.toTimeString().slice(0, 5);
+  const todayLessons = data.filter(item => item.weekday === today).sort((a, b) => a.start_time.localeCompare(b.start_time));
+  const active = todayLessons.filter(item => item.start_time <= currentTime && item.end_time > currentTime);
+  const upcoming = todayLessons.filter(item => item.start_time > currentTime).slice(0, 3);
+  $("#schedule-clock").textContent = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  $("#current-lessons").innerHTML = active.length
+    ? active.map(item => '<article class="live-lesson"><span class="live-lesson-dot"></span><div class="live-lesson-time">' +
+      escapeHTML(item.start_time) + " — " + escapeHTML(item.end_time) + '</div><h3>' + escapeHTML(item.subject) +
+      '</h3><div class="live-lesson-room">' + escapeHTML(item.room_name) + '</div><div class="live-lesson-teacher">' +
+      escapeHTML(item.teacher_name) + (item.group_name ? " · " + escapeHTML(item.group_name) : "") +
+      '</div><span class="live-now">ИДЁТ СЕЙЧАС</span></article>').join("")
+    : upcoming.length
+      ? upcoming.map(item => '<article class="next-lesson"><span class="next-time">' + escapeHTML(item.start_time) +
+        '</span><div><b>' + escapeHTML(item.subject) + '</b><small>' + escapeHTML(item.room_name) +
+        " · " + escapeHTML(item.teacher_name) + '</small></div><span class="next-tag">Далее</span></article>').join("")
+      : empty("Сейчас занятий нет. Ближайших уроков на сегодня тоже нет.", "◷");
+  const selectedDay = Number($("#schedule-day").value);
+  const lessons = data.filter(item => item.weekday === selectedDay).sort((a, b) => a.start_time.localeCompare(b.start_time));
+  $("#schedule-list").innerHTML = lessons.map(item => {
+    const isNow = item.weekday === today && item.start_time <= currentTime && item.end_time > currentTime;
+    return '<article class="timeline-item ' + (isNow ? "timeline-active" : "") + '">' +
+      '<div class="timeline-time"><b>' + escapeHTML(item.start_time) + '</b><small>' + escapeHTML(item.end_time) +
+      '</small></div><div class="timeline-line"><i></i></div><div class="timeline-card"><div class="timeline-card-head"><h3>' +
+      escapeHTML(item.subject) + '</h3>' + (isNow ? '<span class="live-now">СЕЙЧАС</span>' : "") +
+      '</div><div class="timeline-details"><span class="schedule-room">⌂ ' + escapeHTML(item.room_name) +
+      '</span><span>Преподаватель: <b>' + escapeHTML(item.teacher_name) + '</b></span>' +
+      (item.group_name ? '<span>Группа: <b>' + escapeHTML(item.group_name) + '</b></span>' : "") +
+      '</div></div>' + (me.role === "admin" ? '<button class="action-button danger" data-delete="' + item.id + '">Удалить</button>' : "") +
+      '</article>';
+  }).join("") || empty("На этот день занятий нет.", "▤");
+}
+
 async function load(name) {
   if (name === "home") {
     const data = await api("/dashboard");
@@ -192,18 +235,47 @@ async function load(name) {
 
   if (name === "keys") {
     const data = await api("/keys");
+    const requests = me.role === "admin" ? await api("/key-requests") : await api("/my-key-requests");
+    const pendingIds = new Set(requests.map(item => item.key_id));
+    $("#key-total").textContent = data.length + " ключей";
+    $("#my-key-requests").innerHTML = me.role === "admin" || !requests.length ? "" :
+      '<div class="my-pending-note"><b>Ваши запросы</b>' + requests.map(item =>
+        '<span>' + escapeHTML(item.key_name) + ' · ' + escapeHTML(item.room_name) + ' — ожидает подтверждения</span>'
+      ).join("") + "</div>";
+    if (me.role === "admin") {
+      $("#key-request-panel").classList.remove("hidden");
+      $("#key-request-count").textContent = requests.length + " ожидают";
+      $("#key-request-list").innerHTML = requests.map(item =>
+        '<article class="request-card"><div class="request-person"><span class="request-avatar">' +
+        escapeHTML(item.user_name.trim().charAt(0).toUpperCase()) + '</span><div><b>' +
+        escapeHTML(item.user_name) + '</b><small>Запрашивает ' + escapeHTML(item.key_name) +
+        ' · ' + escapeHTML(item.room_name) + '</small></div></div><div class="item-actions">' +
+        '<button class="action-button" data-approve-request="' + item.id + '">Выдать</button>' +
+        '<button class="action-button danger" data-reject-request="' + item.id + '">Отклонить</button></div></article>'
+      ).join("") || empty("Новых запросов нет.", "✓");
+      document.querySelectorAll("[data-approve-request]").forEach(button =>
+        button.onclick = () => reviewKeyRequest(button.dataset.approveRequest, "approved"));
+      document.querySelectorAll("[data-reject-request]").forEach(button =>
+        button.onclick = () => reviewKeyRequest(button.dataset.rejectRequest, "rejected"));
+    } else $("#key-request-panel").classList.add("hidden");
+
     $("#key-list").innerHTML = data.map(key => {
-      const canReturn = key.holder_id && (me.role === "admin" || key.holder_id === me.id);
-      return '<article class="list-item"><div class="item-main"><h3 class="item-title">' +
-        escapeHTML(key.name) + '</h3><small class="item-sub">' + escapeHTML(key.room_name) +
-        "</small><span class=\"status " + (key.holder_id ? "busy" : "") + "\">" +
-        (key.holder_id ? "Выдан: " + escapeHTML(key.holder_name) : "Свободен") +
-        "</span></div><div class=\"item-actions\">" +
-        (key.holder_id
-          ? (canReturn ? '<button class="action-button" data-return="' + key.id + '">Вернуть</button>' : "")
-          : '<button class="action-button" data-take="' + key.id + '">Получить ключ</button>') +
+      const own = key.holder_id === me.id;
+      const held = Boolean(key.holder_id);
+      const pending = pendingIds.has(key.id);
+      const statusText = held ? (own ? "Сейчас у вас" : "На руках у " + (key.holder_name || "сотрудника"))
+        : pending && me.role !== "admin" ? "Запрос отправлен" : "Свободен";
+      return '<article class="key-card ' + (held ? "key-held" : "key-free") + '">' +
+        '<div class="key-card-icon">' + (held ? "⌑" : "⌗") + '</div><div class="key-card-main">' +
+        '<div class="key-card-title"><h3>' + escapeHTML(key.name) + '</h3><span class="status ' +
+        (held ? "busy" : pending ? "pending" : "") + '">' + escapeHTML(statusText) +
+        '</span></div><div class="key-card-meta"><span>' + escapeHTML(key.room_name) + '</span>' +
+        (held ? '<span class="holder-label">Ответственный: <b>' + escapeHTML(key.holder_name || "—") + '</b></span>' : "") +
+        '</div></div><div class="item-actions">' +
+        (own ? '<button class="action-button" data-return="' + key.id + '">Вернуть ключ</button>'
+          : !held && me.role !== "admin" && !pending ? '<button class="action-button" data-request-key="' + key.id + '">Запросить ключ</button>' : "") +
         (me.role === "admin" ? '<button class="action-button neutral" data-edit-key="' + key.id + '">Изменить</button><button class="action-button danger" data-delete-key="' + key.id + '">Удалить</button>' : "") +
-        "</div></article>";
+        '</div></article>';
     }).join("") || empty("Ключей пока нет.", "⌑");
 
     document.querySelectorAll("[data-edit-key]").forEach(button => {
@@ -211,10 +283,7 @@ async function load(name) {
         const key = data.find(item => item.id === Number(button.dataset.editKey));
         const name = prompt("Название ключа:", key.name);
         if (name === null) return;
-        await api("/keys/" + key.id, {
-          method: "PATCH",
-          body: JSON.stringify({ name: name.trim(), room_id: key.room_id })
-        });
+        await api("/keys/" + key.id, { method: "PATCH", body: JSON.stringify({ name: name.trim(), room_id: key.room_id }) });
         await load("keys");
         showMessage("Ключ обновлён.", "success");
       });
@@ -227,34 +296,27 @@ async function load(name) {
         showMessage("Ключ удалён.", "success");
       });
     });
-    document.querySelectorAll("[data-take]").forEach(button => {
+    document.querySelectorAll("[data-request-key]").forEach(button => {
       button.onclick = () => run(async () => {
-        await api("/keys/" + button.dataset.take + "/checkout", { method: "POST" });
-        showMessage("Ключ успешно выдан.", "success");
+        await api("/keys/" + button.dataset.requestKey + "/request", { method: "POST" });
         await load("keys");
+        showMessage("Запрос отправлен администратору.", "success");
       });
     });
     document.querySelectorAll("[data-return]").forEach(button => {
       button.onclick = () => run(async () => {
+        if (!confirm("Подтвердите возврат ключа.")) return;
         await api("/keys/" + button.dataset.return + "/return", { method: "POST" });
-        showMessage("Ключ успешно возвращён.", "success");
         await load("keys");
+        showMessage("Ключ возвращён.", "success");
       });
     });
   }
 
-  if (name === "schedule") {
+if (name === "schedule") {
     const data = await api("/schedule");
-    $("#schedule-list").innerHTML = data.map(lesson =>
-      '<article class="list-item"><div class="item-main"><h3 class="item-title">' +
-      escapeHTML(lesson.subject) + '</h3><small class="item-sub">' +
-      escapeHTML(lesson.group_name || "Группа не указана") + " · " + escapeHTML(lesson.room_name) +
-      " · " + escapeHTML(lesson.teacher_name) + '</small><span class="status">' +
-      escapeHTML(days[lesson.weekday] || "") + " · " + escapeHTML(lesson.start_time) +
-      "–" + escapeHTML(lesson.end_time) + "</span></div>" +
-      (me.role === "admin" ? '<div class="item-actions"><button class="action-button danger" data-delete="' + lesson.id + '">Удалить</button></div>' : "") +
-      "</article>"
-    ).join("") || empty("Расписание пока не добавлено.", "▤");
+    renderSchedule(data);
+    $("#schedule-day").onchange = () => renderSchedule(data);
     document.querySelectorAll("[data-delete]").forEach(button => {
       button.onclick = () => run(async () => {
         if (!confirm("Удалить это занятие?")) return;
@@ -265,7 +327,7 @@ async function load(name) {
     });
   }
 
-  if (name === "issues") {
+if (name === "issues") {
     const data = await api("/issues");
     const labels = { new: "Новая", in_progress: "В работе", done: "Решена" };
     $("#issue-list").innerHTML = data.map(issue =>
