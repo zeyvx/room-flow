@@ -197,3 +197,16 @@ button:active{transform:scale(.985)}
 @media(min-width:761px) and (max-width:1100px){
   .current-lessons-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.edit-dialog{width:min(520px,calc(100% - 28px));max-height:min(82vh,760px);padding:0;border:1px solid #dce7eb;border-radius:18px;background:#fff;color:var(--ink);box-shadow:0 28px 90px rgba(12,35,52,.25)}
+.edit-dialog::backdrop{background:rgba(13,30,44,.48);backdrop-filter:blur(5px)}
+.edit-dialog form{padding:21px}
+.edit-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:15px;padding-bottom:17px;border-bottom:1px solid #e8eef1}
+.edit-dialog-head h2{margin:5px 0 0;font-size:19px;letter-spacing:-.5px}
+.edit-dialog-head .icon-button{font-size:22px}
+.edit-dialog-fields{display:grid;gap:13px;padding:18px 0}
+.edit-dialog-fields label{display:grid;gap:6px;color:#637487;font-size:10px;font-weight:800}
+.edit-dialog-fields input,.edit-dialog-fields select{width:100%;min-height:43px;padding:10px 12px;border:1px solid #dce5eb;border-radius:10px;background:#f9fbfc;color:#24384a;font-size:12px}
+.edit-dialog-actions{display:flex;justify-content:flex-end;gap:9px;padding-top:15px;border-top:1px solid #e8eef1}
+.edit-dialog-actions .primary-button{justify-self:auto}
+@media(max-width:760px){.edit-dialog{align-self:end;margin:0 auto 10px;border-radius:18px 18px 12px 12px}.edit-dialog form{padding:17px}.edit-dialog-actions .primary-button{width:auto}}
