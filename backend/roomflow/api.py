@@ -443,6 +443,14 @@ def history(user=Depends(current_user)):
         )]
 
 
+@app.get("/api/colleagues")
+def colleagues(user=Depends(current_user)):
+    with connect() as db:
+        return [dict(row) for row in db.execute(
+            "SELECT id,name FROM users WHERE active=1 AND role='teacher' ORDER BY name"
+        )]
+
+
 @app.get("/api/users")
 def users(user=Depends(current_user)):
     admin(user)
