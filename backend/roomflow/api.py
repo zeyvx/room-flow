@@ -125,7 +125,7 @@ def dashboard(user=Depends(current_user)):
             "rooms": db.execute("SELECT COUNT(*) FROM rooms WHERE active=1").fetchone()[0],
             "keys": db.execute("SELECT COUNT(*) FROM keys WHERE active=1").fetchone()[0],
             "free_keys": db.execute("SELECT COUNT(*) FROM keys WHERE active=1 AND holder_id IS NULL").fetchone()[0],
-            "teachers": db.execute("SELECT COUNT(*) FROM users WHERE active=1").fetchone()[0],
+            "teachers": db.execute("SELECT COUNT(*) FROM users WHERE active=1 AND role='teacher'").fetchone()[0],
             "issues": db.execute("SELECT COUNT(*) FROM issues WHERE status='new'").fetchone()[0],
         }
 
