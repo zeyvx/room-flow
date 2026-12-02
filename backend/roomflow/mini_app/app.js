@@ -1,4 +1,6 @@
 const tg = window.Telegram && window.Telegram.WebApp;
+const desktopPlatform = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+document.body.classList.toggle("desktop-platform", desktopPlatform);
 if (tg) {
   tg.ready();
   tg.expand();
