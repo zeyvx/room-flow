@@ -338,31 +338,6 @@ async function load(name) {
     });
   }
 
- {
-    const data = await api("/issues");
-    const labels = { new: "Новая", in_progress: "В работе", done: "Решена" };
-    $("#issue-list").innerHTML = data.map(issue =>
-      '<article class="list-item"><div class="item-main"><h3 class="item-title">' +
-      escapeHTML(issue.title) + '</h3><small class="item-sub">' +
-      escapeHTML(issue.room_name) + " · " + escapeHTML(issue.user_name) +
-      "</small>" + (issue.description ? '<small class="item-sub">' + escapeHTML(issue.description) + "</small>" : "") +
-      '<span class="status ' + (issue.status === "done" ? "done" : "busy") + '">' +
-      escapeHTML(labels[issue.status] || issue.status) + "</span></div>" +
-      (me.role === "admin" && issue.status !== "done"
-        ? '<div class="item-actions">' +
-          (issue.status === "new" ? '<button class="action-button" data-progress="' + issue.id + '">В работу</button>' : "") +
-          '<button class="action-button" data-done="' + issue.id + '">Решена</button></div>' : "") +
-      "</article>"
-    ).join("") || empty("Заявок пока нет.", "⚑");
-
-    document.querySelectorAll("[data-progress]").forEach(button => {
-      button.onclick = () => updateIssue(button.dataset.progress, "in_progress");
-    });
-    document.querySelectorAll("[data-done]").forEach(button => {
-      button.onclick = () => updateIssue(button.dataset.done, "done");
-    });
-  }
-
   if (name === "history") {
     const data = await api("/history");
     $("#history-list").innerHTML = data.map(event =>
