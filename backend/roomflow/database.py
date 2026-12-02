@@ -80,6 +80,14 @@ def init_db():
         );
         """)
 
+        room_columns = {row["name"] for row in db.execute("PRAGMA table_info(rooms)")}
+        if "active" not in room_columns:
+            db.execute("ALTER TABLE rooms ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
+
+        key_columns = {row["name"] for row in db.execute("PRAGMA table_info(keys)")}
+        if "active" not in key_columns:
+            db.execute("ALTER TABLE keys ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
+
         columns = {row["name"] for row in db.execute("PRAGMA table_info(users)")}
         if "username" not in columns or "active" not in columns:
             db.executescript("""
