@@ -222,8 +222,78 @@ def delete_key(key_id: int, user=Depends(current_user)):
     return {"status": "ok"}
 
 
+@app.post("/api/keys/{key_id}/request")
+def request_key(key_id: int, user=Depends(current_user)):
+    with connect() as db:
+        key = db.execute("SELECT holder_id FROM keys WHERE id=?", (key_id,)).fetchone()
+        if not key:
+            raise HTTPException(404, "Ключ не найден")
+        if key["holder_id"] is not None:
+            raise HTTPException(409, "Этот ключ уже находится у сотрудника")
+        pending = db.execute(
+            "SELECT id FROM key_requests WHERE key_id=? AND user_id=? AND status='pending'",
+            (key_id, user["id"]),
+        ).fetchone()
+        if pending:
+            raise HTTPException(409, "Вы уже отправили запрос на этот ключ")
+        db.execute(
+            "INSERT INTO key_requests(key_id,user_id,status,requested_at) VALUES(?,?,'pending',datetime('now'))",
+            (key_id, user["id"]),
+        )
+        db.commit()
+    return {"status": "pending"}
+
+
+@app.get("/api/key-requests")
+def key_requests(user=Depends(current_user)):
+    admin(user)
+    with connect() as db:
+        return [dict(row) for row in db.execute(
+            """SELECT key_requests.*,keys.name key_name,rooms.name room_name,
+            users.name user_name FROM key_requests
+            JOIN keys ON keys.id=key_requests.key_id
+            JOIN rooms ON rooms.id=keys.room_id
+            JOIN users ON users.id=key_requests.user_id
+            WHERE key_requests.status='pending'
+            ORDER BY key_requests.id"""
+        )]
+
+
+@app.patch("/api/key-requests/{request_id}")
+def review_key_request(request_id: int, status: str, user=Depends(current_user)):
+    admin(user)
+    if status not in ("approved", "rejected"):
+        raise HTTPException(400, "Неизвестное действие")
+    with connect() as db:
+        request = db.execute(
+            "SELECT * FROM key_requests WHERE id=? AND status='pending'",
+            (request_id,),
+        ).fetchone()
+        if not request:
+            raise HTTPException(404, "Запрос уже обработан или не найден")
+        if status == "approved":
+            key = db.execute(
+                "SELECT holder_id FROM keys WHERE id=?",
+                (request["key_id"],),
+            ).fetchone()
+            if not key or key["holder_id"] is not None:
+                raise HTTPException(409, "Ключ уже выдан другому сотруднику")
+            db.execute(
+                "UPDATE keys SET holder_id=? WHERE id=?",
+                (request["user_id"], request["key_id"]),
+            )
+            add_event(db, request["key_id"], request["user_id"], "checkout")
+        db.execute(
+            "UPDATE key_requests SET status=?,handled_by=?,handled_at=datetime('now') WHERE id=?",
+            (status, user["id"], request_id),
+        )
+        db.commit()
+    return {"status": status}
+
+
 @app.post("/api/keys/{key_id}/checkout")
 def checkout(key_id: int, user=Depends(current_user)):
+    admin(user)
     with connect() as db:
         key = db.execute("SELECT * FROM keys WHERE id=?", (key_id,)).fetchone()
         if not key:
