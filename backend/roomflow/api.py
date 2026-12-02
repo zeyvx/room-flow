@@ -90,8 +90,13 @@ def login(data: LoginData):
 
 
 @app.post("/api/logout")
-def logout(user=Depends(current_user)):
-    from fastapi import Header
+def logout(user=Depends(current_user), authorization: str = Header(default="")):
+    import hashlib
+    if authorization.startswith("Bearer "):
+        token_hash = hashlib.sha256(authorization[7:].strip().encode()).hexdigest()
+        with connect() as db:
+            db.execute("DELETE FROM sessions WHERE token_hash=?", (token_hash,))
+            db.commit()
     return {"status": "ok"}
 
 
