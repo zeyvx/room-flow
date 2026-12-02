@@ -3,125 +3,80 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101d2d">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="color-scheme" content="light">
   <title>RoomFlow — управление пространством</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="#" aria-label="RoomFlow — главная" data-home>
-        <span class="brand-mark">R</span>
-        <span class="brand-copy"><strong>RoomFlow</strong><small>Управление пространством</small></span>
-      </a>
-      <div class="profile">
-        <span class="profile-dot"></span>
-        <span id="user-name">Загрузка...</span>
+  <section id="login-screen" class="login-screen hidden">
+    <div class="login-card">
+      <div class="login-brand"><span class="brand-mark">R</span><div><strong>RoomFlow</strong><small>Управление пространством</small></div></div>
+      <div class="login-heading"><span class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</span><h1>С возвращением</h1><p>Войдите с логином и паролем, которые выдал администратор.</p></div>
+      <form id="login-form" class="login-form">
+        <label>Логин<input name="username" autocomplete="username" placeholder="Введите логин" required minlength="3"></label>
+        <label>Пароль<input name="password" type="password" autocomplete="current-password" placeholder="Введите пароль" required minlength="8"></label>
+        <p id="login-error" class="login-error hidden" role="alert"></p>
+        <button class="primary-button login-submit" type="submit"><span>Войти в RoomFlow</span><span aria-hidden="true">→</span></button>
+      </form>
+      <p class="login-help">Нет учётной записи? Обратитесь к администратору.</p>
+    </div>
+    <div class="login-aside"><span class="aside-orbit orbit-a"></span><span class="aside-orbit orbit-b"></span><div class="aside-content"><span class="aside-kicker">ROOMFLOW WORKSPACE</span><h2>Пространство,<br>которое работает.</h2><p>Кабинеты, ключи, расписание и команда — в единой системе.</p><div class="aside-pills"><span>Кабинеты</span><span>Доступ</span><span>Расписание</span></div></div></div>
+  </section>
+
+  <div id="app" class="app-layout hidden">
+    <aside class="sidebar">
+      <a class="brand" href="#" data-home><span class="brand-mark">R</span><span class="brand-copy"><strong>RoomFlow</strong><small>Управление пространством</small></span></a>
+      <div class="workspace-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+      <nav class="side-nav" aria-label="Основная навигация">
+        <button class="nav-button active" data-page="home"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg><span>Обзор</span></button>
+        <button class="nav-button" data-page="rooms"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg><span>Кабинеты</span></button>
+        <button class="nav-button" data-page="keys"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 8-8L22 6l-2 2 2 2-3 3-2-2-2 2"/></svg><span>Ключи</span></button>
+        <button class="nav-button" data-page="schedule"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h3M8 17h7"/></svg><span>Расписание</span></button>
+        <button class="nav-button" data-page="issues"><svg viewBox="0 0 24 24"><path d="M12 3 2.8 19a1.4 1.4 0 0 0 1.2 2h16a1.4 1.4 0 0 0 1.2-2z"/><path d="M12 9v4M12 17h.01"/></svg><span>Заявки</span><span id="issue-nav-count" class="nav-count hidden"></span></button>
+        <button class="nav-button" data-page="history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>История</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="sidebar-tip"><span class="tip-icon">✦</span><div><b>Всё под контролем</b><small>Данные обновляются из системы</small></div></div>
+        <button id="logout-button" class="logout-button"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Выйти</span></button>
       </div>
-    </header>
+    </aside>
 
-    <nav class="navigation" aria-label="Основная навигация">
-      <button class="nav-button active" data-page="home"><span class="nav-icon">⌂</span><span>Главная</span></button>
-      <button class="nav-button" data-page="rooms"><span class="nav-icon">▦</span><span>Кабинеты</span></button>
-      <button class="nav-button" data-page="keys"><span class="nav-icon">⌑</span><span>Ключи</span></button>
-      <button class="nav-button" data-page="schedule"><span class="nav-icon">▤</span><span>Расписание</span></button>
-      <button class="nav-button" data-page="issues"><span class="nav-icon">⚑</span><span>Заявки</span></button>
-      <button class="nav-button" data-page="history"><span class="nav-icon">↺</span><span>История</span></button>
-      <button class="nav-button admin" data-page="users"><span class="nav-icon">♙</span><span>Сотрудники</span></button>
-    </nav>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left"><button id="mobile-menu" class="icon-button mobile-menu" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div><div class="breadcrumb">RoomFlow <span>/</span> <b id="current-section">Обзор</b></div><div class="topbar-date" id="today-label">Рабочее пространство</div></div></div>
+        <div class="topbar-actions"><button id="expand-button" class="icon-button expand-button" title="Развернуть окно" aria-label="Развернуть окно"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3M21 16v3a2 2 0 0 1-2 2h-3"/></svg></button><div class="user-chip"><span class="avatar" id="user-avatar">R</span><span class="user-meta"><b id="user-name">Пользователь</b><small id="user-role">Пользователь</small></span></div></div>
+      </header>
 
-    <main>
-      <div id="message" class="notice hidden" role="alert"></div>
-      <section id="home" class="page">
-        <div class="welcome-panel">
-          <div class="welcome-copy">
-            <span class="eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</span>
-            <h1>Всё пространство<br>под контролем.</h1>
-            <p>Кабинеты, ключи и расписание — в одном месте.</p>
-          </div>
-          <div class="welcome-art" aria-hidden="true"><span class="art-ring ring-one"></span><span class="art-ring ring-two"></span><span class="art-building">⌂</span><span class="art-spark">✦</span></div>
-        </div>
-        <div class="section-heading"><div><span class="eyebrow">ОБЗОР</span><h2>Сводка</h2></div><span class="live-label"><i></i> Актуальные данные</span></div>
-        <div id="stats" class="stats-grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
-        <div class="section-heading quick-heading"><div><span class="eyebrow">НАВИГАЦИЯ</span><h2>Быстрый доступ</h2></div></div>
-        <div class="quick-grid">
-          <button class="quick-card" data-go="rooms"><span class="quick-icon lilac">▦</span><span><b>Кабинеты</b><small>Список помещений</small></span><span class="quick-arrow">↗</span></button>
-          <button class="quick-card" data-go="keys"><span class="quick-icon mint">⌑</span><span><b>Ключи</b><small>Выдача и возврат</small></span><span class="quick-arrow">↗</span></button>
-          <button class="quick-card" data-go="schedule"><span class="quick-icon amber">▤</span><span><b>Расписание</b><small>Занятия и кабинеты</small></span><span class="quick-arrow">↗</span></button>
-          <button class="quick-card" data-go="issues"><span class="quick-icon rose">⚑</span><span><b>Неисправности</b><small>Сообщить о проблеме</small></span><span class="quick-arrow">↗</span></button>
-        </div>
-      </section>
+      <main class="main-content">
+        <div id="message" class="notice hidden" role="alert"></div>
+        <section id="home" class="page">
+          <div class="welcome-panel"><div class="welcome-copy"><span class="eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</span><h1 id="welcome-title">Добро пожаловать</h1><p id="welcome-subtitle">Всё необходимое для работы с пространством — в одном месте.</p></div><div class="welcome-art" aria-hidden="true"><div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div><div class="art-building"><svg viewBox="0 0 64 64"><path d="M9 55V20l23-12 23 12v35M5 55h54M20 55V39h24v16M21 25h5m12 0h5M21 33h5m12 0h5"/></svg></div><span class="art-star">✦</span></div></div>
+          <div class="section-heading"><div><span class="eyebrow">СЕЙЧАС В СИСТЕМЕ</span><h2>Краткая сводка</h2></div><span class="live-label"><i></i> Актуальные данные</span></div>
+          <div id="stats" class="stats-grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+          <div class="section-heading quick-heading"><div><span class="eyebrow">БЫСТРЫЕ ДЕЙСТВИЯ</span><h2>Куда перейти?</h2></div></div>
+          <div class="quick-grid"><button class="quick-card" data-go="rooms"><span class="quick-icon lilac"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg></span><span><b>Кабинеты</b><small>Список помещений</small></span><span class="quick-arrow">↗</span></button><button class="quick-card" data-go="keys"><span class="quick-icon mint"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 8-8L22 6l-2 2 2 2-3 3-2-2-2 2"/></svg></span><span><b>Ключи</b><small>Выдача и возврат</small></span><span class="quick-arrow">↗</span></button><button class="quick-card" data-go="schedule"><span class="quick-icon amber"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span><b>Расписание</b><small>Занятия и кабинеты</small></span><span class="quick-arrow">↗</span></button><button class="quick-card" data-go="issues"><span class="quick-icon rose"><svg viewBox="0 0 24 24"><path d="M12 3 2.8 19a1.4 1.4 0 0 0 1.2 2h16a1.4 1.4 0 0 0 1.2-2z"/><path d="M12 9v4M12 17h.01"/></svg></span><span><b>Заявки</b><small>Сообщить о проблеме</small></span><span class="quick-arrow">↗</span></button></div>
+        </section>
 
-      <section id="rooms" class="page hidden">
-        <div class="page-intro"><span class="eyebrow">ПРОСТРАНСТВО</span><h1>Кабинеты</h1><p>Все помещения и информация о них.</p></div>
-        <form id="room-form" class="form admin">
-          <div class="form-title"><b>Добавить кабинет</b><small>Заполните основные сведения</small></div>
-          <label>Название кабинета<input name="name" placeholder="Например, Кабинет 204" required></label>
-          <label>Этаж<input name="floor" placeholder="Например, 2 этаж"></label>
-          <label class="wide">Описание<input name="description" placeholder="Дополнительная информация"></label>
-          <button class="primary-button" type="submit">＋ Добавить кабинет</button>
-        </form>
-        <div id="room-list" class="content-grid"></div>
-      </section>
+        <section id="rooms" class="page hidden"><div class="page-heading"><div><span class="eyebrow">ПРОСТРАНСТВО</span><h1>Кабинеты</h1><p>Список помещений, этажи и количество ключей.</p></div></div><form id="room-form" class="form admin-only"><div class="form-title"><div><b>Новый кабинет</b><small>Добавьте помещение в систему</small></div><span class="form-symbol">＋</span></div><label>Название<input name="name" placeholder="Например, Кабинет 204" required></label><label>Этаж<input name="floor" placeholder="Например, 2 этаж"></label><label class="wide">Описание<input name="description" placeholder="Дополнительная информация"></label><button class="primary-button" type="submit">Добавить кабинет <span>→</span></button></form><div id="room-list" class="content-grid"></div></section>
 
-      <section id="keys" class="page hidden">
-        <div class="page-intro"><span class="eyebrow">ДОСТУП</span><h1>Ключи</h1><p>Контроль выдачи и возврата ключей.</p></div>
-        <form id="key-form" class="form admin">
-          <div class="form-title"><b>Добавить ключ</b><small>Привяжите ключ к кабинету</small></div>
-          <label>Название ключа<input name="name" placeholder="Например, Ключ от 204" required></label>
-          <label>Кабинет<select name="room_id" required><option value="">Выберите кабинет</option></select></label>
-          <button class="primary-button" type="submit">＋ Добавить ключ</button>
-        </form>
-        <div id="key-list" class="content-list"></div>
-      </section>
+        <section id="keys" class="page hidden"><div class="page-heading"><div><span class="eyebrow">УПРАВЛЕНИЕ ДОСТУПОМ</span><h1>Ключи</h1><p>Проверяйте наличие ключей и фиксируйте выдачу.</p></div></div><form id="key-form" class="form admin-only"><div class="form-title"><div><b>Добавить ключ</b><small>Привяжите ключ к кабинету</small></div><span class="form-symbol">＋</span></div><label>Название ключа<input name="name" placeholder="Например, Ключ от 204" required></label><label>Кабинет<select name="room_id" required><option value="">Выберите кабинет</option></select></label><button class="primary-button" type="submit">Добавить ключ <span>→</span></button></form><div id="key-list" class="content-list"></div></section>
 
-      <section id="schedule" class="page hidden">
-        <div class="page-intro"><span class="eyebrow">ПЛАНИРОВАНИЕ</span><h1>Расписание</h1><p>Занятия по дням недели и кабинетам.</p></div>
-        <form id="schedule-form" class="form admin">
-          <div class="form-title"><b>Добавить занятие</b><small>Укажите время, кабинет и преподавателя</small></div>
-          <label>Предмет<input name="subject" placeholder="Название предмета" required></label>
-          <label>Группа<input name="group_name" placeholder="Например, 10-А"></label>
-          <label>Кабинет<select name="room_id" required><option value="">Выберите кабинет</option></select></label>
-          <label>Преподаватель<select name="teacher_id" required><option value="">Выберите преподавателя</option></select></label>
-          <label>День недели<select name="weekday"><option value="0">Понедельник</option><option value="1">Вторник</option><option value="2">Среда</option><option value="3">Четверг</option><option value="4">Пятница</option><option value="5">Суббота</option><option value="6">Воскресенье</option></select></label>
-          <label>Начало<input name="start_time" type="time" required></label>
-          <label>Окончание<input name="end_time" type="time" required></label>
-          <button class="primary-button" type="submit">＋ Добавить занятие</button>
-        </form>
-        <div id="schedule-list" class="content-list"></div>
-      </section>
+        <section id="schedule" class="page hidden"><div class="page-heading"><div><span class="eyebrow">ПЛАНИРОВАНИЕ</span><h1>Расписание</h1><p>Занятия по дням недели и кабинетам.</p></div></div><form id="schedule-form" class="form admin-only"><div class="form-title"><div><b>Добавить занятие</b><small>Укажите время, кабинет и преподавателя</small></div><span class="form-symbol">＋</span></div><label>Предмет<input name="subject" placeholder="Название предмета" required></label><label>Группа<input name="group_name" placeholder="Например, 10-А"></label><label>Кабинет<select name="room_id" required><option value="">Выберите кабинет</option></select></label><label>Преподаватель<select name="teacher_id" required><option value="">Выберите пользователя</option></select></label><label>День недели<select name="weekday"><option value="0">Понедельник</option><option value="1">Вторник</option><option value="2">Среда</option><option value="3">Четверг</option><option value="4">Пятница</option><option value="5">Суббота</option><option value="6">Воскресенье</option></select></label><label>Начало<input name="start_time" type="time" required></label><label>Окончание<input name="end_time" type="time" required></label><button class="primary-button" type="submit">Добавить занятие <span>→</span></button></form><div id="schedule-list" class="content-list"></div></section>
 
-      <section id="issues" class="page hidden">
-        <div class="page-intro"><span class="eyebrow">ОБРАТНАЯ СВЯЗЬ</span><h1>Неисправности</h1><p>Сообщайте о проблемах в кабинетах, чтобы их можно было решить.</p></div>
-        <form id="issue-form" class="form">
-          <div class="form-title"><b>Новая заявка</b><small>Опишите, что требует внимания</small></div>
-          <label>Кабинет<select name="room_id" required><option value="">Выберите кабинет</option></select></label>
-          <label>Проблема<input name="title" placeholder="Например, не работает проектор" required></label>
-          <label class="wide">Подробности<textarea name="description" rows="3" placeholder="Дополнительная информация (необязательно)"></textarea></label>
-          <button class="primary-button" type="submit">Отправить заявку</button>
-        </form>
-        <div id="issue-list" class="content-list"></div>
-      </section>
+        <section id="issues" class="page hidden"><div class="page-heading"><div><span class="eyebrow">ОБРАТНАЯ СВЯЗЬ</span><h1>Заявки</h1><p>Сообщайте о проблемах в кабинетах и следите за их решением.</p></div></div><form id="issue-form" class="form"><div class="form-title"><div><b>Новая заявка</b><small>Опишите, что требует внимания</small></div><span class="form-symbol">＋</span></div><label>Кабинет<select name="room_id" required><option value="">Выберите кабинет</option></select></label><label>Проблема<input name="title" placeholder="Например, не работает проектор" required></label><label class="wide">Подробности<textarea name="description" rows="3" placeholder="Дополнительная информация (необязательно)"></textarea></label><button class="primary-button" type="submit">Отправить заявку <span>→</span></button></form><div id="issue-list" class="content-list"></div></section>
 
-      <section id="history" class="page hidden">
-        <div class="page-intro"><span class="eyebrow">ЖУРНАЛ СОБЫТИЙ</span><h1>История</h1><p>Последние операции с ключами.</p></div>
-        <div id="history-list" class="content-list"></div>
-      </section>
+        <section id="history" class="page hidden"><div class="page-heading"><div><span class="eyebrow">ЖУРНАЛ СОБЫТИЙ</span><h1>История</h1><p>Последние операции с ключами.</p></div></div><div id="history-list" class="content-list"></div></section>
 
-      <section id="users" class="page hidden">
-        <div class="page-intro"><span class="eyebrow">КОМАНДА</span><h1>Сотрудники</h1><p>Управление доступом сотрудников к RoomFlow.</p></div>
-        <form id="user-form" class="form">
-          <div class="form-title"><b>Добавить сотрудника</b><small>Понадобится его Telegram ID</small></div>
-          <label>Имя<input name="name" placeholder="Имя сотрудника" required></label>
-          <label>Telegram ID<input name="telegram_id" type="number" placeholder="Например, 123456789" required></label>
-          <label>Роль<select name="role"><option value="teacher">Преподаватель</option><option value="admin">Администратор</option></select></label>
-          <button class="primary-button" type="submit">＋ Добавить сотрудника</button>
-        </form>
-        <div id="user-list" class="content-list"></div>
-      </section>
-      <footer class="app-footer"><span class="brand-mark small-mark">R</span><span>RoomFlow</span><span class="footer-separator">·</span><span>Пространство под контролем</span></footer>
-    </main>
+        <section id="users" class="page hidden admin-only"><div class="page-heading"><div><span class="eyebrow">КОМАНДА И ДОСТУП</span><h1>Пользователи</h1><p>Создавайте учётные записи и управляйте доступом сотрудников.</p></div></div><form id="user-form" class="form"><div class="form-title"><div><b>Создать учётную запись</b><small>Передайте сотруднику логин и временный пароль</small></div><span class="form-symbol">＋</span></div><label>Имя сотрудника<input name="name" placeholder="Например, Алексей" required></label><label>Логин<input name="username" placeholder="Например, alex.teacher" required minlength="3" maxlength="32" autocomplete="off"></label><label>Временный пароль<input name="password" type="text" placeholder="Не менее 8 символов" required minlength="8" autocomplete="new-password"></label><label>Роль<select name="role"><option value="teacher">Пользователь</option><option value="admin">Администратор</option></select></label><button class="primary-button" type="submit">Создать пользователя <span>→</span></button></form><div class="table-toolbar"><div><b>Учётные записи</b><small>Доступ к системе и статус</small></div><span id="user-total" class="result-count"></span></div><div id="user-list" class="content-list"></div></section>
+        <footer class="app-footer"><span class="brand-mark small-mark">R</span><b>RoomFlow</b><span>·</span><span>Пространство под контролем</span></footer>
+      </main>
+    </div>
+    <nav class="mobile-nav" aria-label="Мобильная навигация"><button class="nav-button active" data-page="home"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg><span>Обзор</span></button><button class="nav-button" data-page="rooms"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg><span>Кабинеты</span></button><button class="nav-button" data-page="keys"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 8-8L22 6l-2 2 2 2-3 3-2-2-2 2"/></svg><span>Ключи</span></button><button class="nav-button" data-page="schedule"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Расписание</span></button><button class="nav-button" data-page="issues"><svg viewBox="0 0 24 24"><path d="M12 3 2.8 19a1.4 1.4 0 0 0 1.2 2h16a1.4 1.4 0 0 0 1.2-2z"/><path d="M12 9v4M12 17h.01"/></svg><span>Заявки</span></button></nav>
   </div>
   <script src="/app.js"></script>
 </body>
