@@ -413,6 +413,18 @@ def add_lesson(data: LessonData, user=Depends(current_user)):
         ).fetchone()
         if overlap:
             raise HTTPException(409, "В это время кабинет уже занят")
+        teacher_overlap = db.execute(
+            "SELECT id FROM schedule WHERE teacher_id=? AND weekday=? AND start_time<? AND end_time>?",
+            (data.teacher_id, data.weekday, data.end_time, data.start_time),
+        ).fetchone()
+        if teacher_overlap:
+            raise HTTPException(409, "У этого преподавателя уже есть занятие в это время")
+        teacher = db.execute(
+            "SELECT id FROM users WHERE id=? AND active=1 AND role='teacher'",
+            (data.teacher_id,),
+        ).fetchone()
+        if not teacher:
+            raise HTTPException(400, "Выберите активного пользователя с ролью преподавателя")
         cur = db.execute(
             "INSERT INTO schedule(room_id,teacher_id,subject,group_name,weekday,start_time,end_time) VALUES(?,?,?,?,?,?,?)",
             (data.room_id, data.teacher_id, data.subject, data.group_name, data.weekday, data.start_time, data.end_time),
