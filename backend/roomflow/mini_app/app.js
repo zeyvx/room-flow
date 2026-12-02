@@ -261,6 +261,14 @@ function renderSchedule(data) {
       '</div></div>' + (me.role === "admin" ? '<button class="action-button danger" data-delete="' + item.id + '">Удалить</button>' : "") +
       '</article>';
   }).join("") || empty("На этот день занятий нет.", "▤");
+  document.querySelectorAll("#schedule-list [data-delete]").forEach(button => {
+    button.onclick = () => run(async () => {
+      if (!confirm("Удалить это занятие?")) return;
+      await api("/schedule/" + button.dataset.delete, { method: "DELETE" });
+      await load("schedule");
+      showMessage("Занятие удалено.", "success");
+    });
+  });
 }
 
 async function load(name) {
@@ -544,6 +552,7 @@ function submit(formSelector, endpoint, convert, after) {
       try {
         await api(endpoint, { method: "POST", body: JSON.stringify(data) });
         form.reset();
+        if (form.closest("details")) form.closest("details").open = false;
         if (after) await after();
         const target = {
           "#room-form": "rooms", "#key-form": "keys",
