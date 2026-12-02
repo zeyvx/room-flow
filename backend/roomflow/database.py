@@ -47,6 +47,17 @@ def init_db():
             created_at TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS key_requests (
+            id INTEGER PRIMARY KEY,
+            key_id INTEGER NOT NULL REFERENCES keys(id),
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            status TEXT NOT NULL DEFAULT 'pending',
+            requested_at TEXT NOT NULL,
+            handled_by INTEGER REFERENCES users(id),
+            handled_at TEXT DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_key_requests_status ON key_requests(status);
+
         CREATE TABLE IF NOT EXISTS schedule (
             id INTEGER PRIMARY KEY,
             room_id INTEGER NOT NULL REFERENCES rooms(id),
