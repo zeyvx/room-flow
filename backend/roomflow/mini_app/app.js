@@ -175,49 +175,6 @@ async function prepareLookups() {
   if (me.role === "admin") await refreshUsers();
 }
 
-function reviewKeyRequest(id, status) {
-  return run(async () => {
-    await api("/key-requests/" + id + "?status=" + status, { method: "PATCH" });
-    await load("keys");
-    showMessage(status === "approved" ? "Ключ выдан сотруднику." : "Запрос отклонён.", "success");
-  });
-}
-
-function renderSchedule(data) {
-  const now = new Date();
-  const today = (now.getDay() + 6) % 7;
-  const currentTime = now.toTimeString().slice(0, 5);
-  const todayLessons = data.filter(item => item.weekday === today).sort((a, b) => a.start_time.localeCompare(b.start_time));
-  const active = todayLessons.filter(item => item.start_time <= currentTime && item.end_time > currentTime);
-  const upcoming = todayLessons.filter(item => item.start_time > currentTime).slice(0, 3);
-  $("#schedule-clock").textContent = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-  $("#current-lessons").innerHTML = active.length
-    ? active.map(item => '<article class="live-lesson"><span class="live-lesson-dot"></span><div class="live-lesson-time">' +
-      escapeHTML(item.start_time) + " — " + escapeHTML(item.end_time) + '</div><h3>' + escapeHTML(item.subject) +
-      '</h3><div class="live-lesson-room">' + escapeHTML(item.room_name) + '</div><div class="live-lesson-teacher">' +
-      escapeHTML(item.teacher_name) + (item.group_name ? " · " + escapeHTML(item.group_name) : "") +
-      '</div><span class="live-now">ИДЁТ СЕЙЧАС</span></article>').join("")
-    : upcoming.length
-      ? upcoming.map(item => '<article class="next-lesson"><span class="next-time">' + escapeHTML(item.start_time) +
-        '</span><div><b>' + escapeHTML(item.subject) + '</b><small>' + escapeHTML(item.room_name) +
-        " · " + escapeHTML(item.teacher_name) + '</small></div><span class="next-tag">Далее</span></article>').join("")
-      : empty("Сейчас занятий нет. Ближайших уроков на сегодня тоже нет.", "◷");
-  const selectedDay = Number($("#schedule-day").value);
-  const lessons = data.filter(item => item.weekday === selectedDay).sort((a, b) => a.start_time.localeCompare(b.start_time));
-  $("#schedule-list").innerHTML = lessons.map(item => {
-    const isNow = item.weekday === today && item.start_time <= currentTime && item.end_time > currentTime;
-    return '<article class="timeline-item ' + (isNow ? "timeline-active" : "") + '">' +
-      '<div class="timeline-time"><b>' + escapeHTML(item.start_time) + '</b><small>' + escapeHTML(item.end_time) +
-      '</small></div><div class="timeline-line"><i></i></div><div class="timeline-card"><div class="timeline-card-head"><h3>' +
-      escapeHTML(item.subject) + '</h3>' + (isNow ? '<span class="live-now">СЕЙЧАС</span>' : "") +
-      '</div><div class="timeline-details"><span class="schedule-room">⌂ ' + escapeHTML(item.room_name) +
-      '</span><span>Преподаватель: <b>' + escapeHTML(item.teacher_name) + '</b></span>' +
-      (item.group_name ? '<span>Группа: <b>' + escapeHTML(item.group_name) + '</b></span>' : "") +
-      '</div></div>' + (me.role === "admin" ? '<button class="action-button danger" data-delete="' + item.id + '">Удалить</button>' : "") +
-      '</article>';
-  }).join("") || empty("На этот день занятий нет.", "▤");
-}
-
 let scheduleCache = [];
 
 function reviewKeyRequest(id, status) {
