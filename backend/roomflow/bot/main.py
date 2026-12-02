@@ -2,8 +2,9 @@ import asyncio
 import logging
 
 from aiogram import Bot, Dispatcher
+from aiogram.filters import CommandStart
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo
 
-from roomflow.bot.handlers.start import router as start_router
 from roomflow.core.config import settings
 
 
@@ -13,7 +14,19 @@ async def main():
 
     bot = Bot(token=settings.bot_token)
     dp = Dispatcher()
-    dp.include_router(start_router)
+
+    @dp.message(CommandStart())
+    async def start(message: Message):
+        if settings.web_app_url:
+            keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(
+                    text="Открыть RoomFlow",
+                    web_app=WebAppInfo(url=settings.web_app_url),
+                )
+            ]])
+            await message.answer("Управление кабинетами и ключами:", reply_markup=keyboard)
+        else:
+            await message.answer("RoomFlow настроен. Укажи WEB_APP_URL в .env, чтобы открыть Mini App.")
 
     try:
         await dp.start_polling(bot)
