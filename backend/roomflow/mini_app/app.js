@@ -4,8 +4,8 @@ document.body.classList.toggle("desktop-platform", desktopPlatform);
 if (tg) {
   tg.ready();
   tg.expand();
-  if (tg.setHeaderColor) tg.setHeaderColor("#f5f7fb");
-  if (tg.setBackgroundColor) tg.setBackgroundColor("#f5f7fb");
+  if (tg.setHeaderColor) tg.setHeaderColor(localStorage.getItem("roomflow_theme") === "dark" ? "#111916" : "#f3f4f0");
+  if (tg.setBackgroundColor) tg.setBackgroundColor(localStorage.getItem("roomflow_theme") === "dark" ? "#111916" : "#f3f4f0");
 }
 
 let token = sessionStorage.getItem("roomflow_token") || "";
@@ -122,6 +122,11 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   localStorage.setItem("roomflow_theme", theme);
   const button = $("#theme-toggle");
+  const themeColor = theme === "dark" ? "#111916" : "#f3f4f0";
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.content = themeColor;
+  if (tg && tg.setHeaderColor) tg.setHeaderColor(themeColor);
+  if (tg && tg.setBackgroundColor) tg.setBackgroundColor(themeColor);
   if (button) {
     button.textContent = theme === "dark" ? "☀" : "◐";
     button.title = theme === "dark" ? "Включить светлую тему" : "Включить тёмную тему";
