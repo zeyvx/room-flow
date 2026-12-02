@@ -273,6 +273,26 @@ async function load(name) {
       statCard("Новые заявки", data.issues, '<svg viewBox="0 0 24 24"><path d="M12 3 2.8 19a1.4 1.4 0 0 0 1.2 2h16a1.4 1.4 0 0 0 1.2-2z"/><path d="M12 9v4M12 17h.01"/></svg>', "rose", "Требуют внимания");
     $("#issue-nav-count").textContent = data.issues;
     $("#issue-nav-count").classList.toggle("hidden", !data.issues);
+    const timetable = await api("/schedule");
+    const now = new Date();
+    const today = (now.getDay() + 6) % 7;
+    const currentTime = now.toTimeString().slice(0, 5);
+    const lessonsToday = timetable.filter(item => item.weekday === today).sort((a, b) => a.start_time.localeCompare(b.start_time));
+    const activeNow = lessonsToday.filter(item => item.start_time <= currentTime && item.end_time > currentTime);
+    const nextUp = lessonsToday.filter(item => item.start_time > currentTime).slice(0, 3);
+    const visibleLessons = activeNow.length ? activeNow : nextUp;
+    $("#dashboard-current-lessons").innerHTML = visibleLessons.length
+      ? visibleLessons.map(item => '<article class="' + (activeNow.length ? "live-lesson" : "next-lesson") + '">' +
+        (activeNow.length ? '<span class="live-lesson-dot"></span><div class="live-lesson-time">' +
+          escapeHTML(item.start_time) + " — " + escapeHTML(item.end_time) + '</div><h3>' +
+          escapeHTML(item.subject) + '</h3><div class="live-lesson-room">' + escapeHTML(item.room_name) +
+          '</div><div class="live-lesson-teacher">' + escapeHTML(item.teacher_name) +
+          (item.group_name ? " · " + escapeHTML(item.group_name) : "") + '</div><span class="live-now">ИДЁТ СЕЙЧАС</span>'
+          : '<span class="next-time">' + escapeHTML(item.start_time) + '</span><div><b>' +
+          escapeHTML(item.subject) + '</b><small>' + escapeHTML(item.room_name) + " · " +
+          escapeHTML(item.teacher_name) + '</small></div><span class="next-tag">Далее</span>') +
+        '</article>').join("")
+      : empty("Сегодня занятий больше нет.", "◷");
   }
 
   if (name === "rooms") {
