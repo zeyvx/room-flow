@@ -215,8 +215,9 @@ def delete_key(key_id: int, user=Depends(current_user)):
         if key["holder_id"] is not None:
             raise HTTPException(409, "Сначала верните ключ")
         events = db.execute("SELECT COUNT(*) FROM key_events WHERE key_id=?", (key_id,)).fetchone()[0]
-        if events:
-            raise HTTPException(409, "Нельзя удалить ключ с историей операций")
+        requests = db.execute("SELECT COUNT(*) FROM key_requests WHERE key_id=?", (key_id,)).fetchone()[0]
+        if events or requests:
+            raise HTTPException(409, "Нельзя удалить ключ с историей выдач или запросов")
         db.execute("DELETE FROM keys WHERE id=?", (key_id,))
         db.commit()
     return {"status": "ok"}
