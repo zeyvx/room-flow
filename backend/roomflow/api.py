@@ -244,6 +244,19 @@ def request_key(key_id: int, user=Depends(current_user)):
     return {"status": "pending"}
 
 
+@app.get("/api/my-key-requests")
+def my_key_requests(user=Depends(current_user)):
+    with connect() as db:
+        return [dict(row) for row in db.execute(
+            """SELECT key_requests.*,keys.name key_name,rooms.name room_name
+            FROM key_requests JOIN keys ON keys.id=key_requests.key_id
+            JOIN rooms ON rooms.id=keys.room_id
+            WHERE key_requests.user_id=? AND key_requests.status='pending'
+            ORDER BY key_requests.id DESC""",
+            (user["id"],),
+        )]
+
+
 @app.get("/api/key-requests")
 def key_requests(user=Depends(current_user)):
     admin(user)
