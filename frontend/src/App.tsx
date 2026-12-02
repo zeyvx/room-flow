@@ -1,3 +1,4 @@
+import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
@@ -36,6 +37,7 @@ function App() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [users, setUsers] = useState<Person[]>([]);
   const [tab, setTab] = useState("home");
+  const [qrItem, setQrItem] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -149,7 +151,7 @@ function App() {
         <div className="room-grid">{rooms.map((room) => <article className="room-card" key={room.id}>
           <div className="room-symbol">▦</div><span className="room-floor">{room.floor ? `ЭТАЖ ${room.floor}` : "КАБИНЕТ"}</span>
           <h3>{room.name}</h3><p>{room.description || "Учебное помещение"}</p>
-          <div className="room-bottom"><span>{room.keys_count} ключей</span><button onClick={() => setTab("keys")}>Ключи →</button></div>
+          <div className="room-bottom"><span>{room.keys_count} ключей</span><button onClick={() => setQrItem(qrItem === `room-${room.id}` ? "" : `room-${room.id}`)}>QR-код</button><button onClick={() => setTab("keys")}>Ключи →</button></div>{qrItem === `room-${room.id}` && <div className="qr-view"><QRCodeSVG value={`room:${room.id}`} size={112} /><small>Кабинет {room.name}</small></div>}
         </article>)}</div>
         {!rooms.length && <Empty text="Кабинетов пока нет." />}
       </>}
@@ -161,13 +163,14 @@ function App() {
           <select name="room_id" required defaultValue=""><option value="" disabled>Кабинет</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}</select>
           <button className="primary">Добавить</button>
         </form>}
-        <div className="list-card">{keys.map((key) => <div className="key-row" key={key.id}>
+        <div className="list-card">{keys.map((key) => <div className="key-wrap" key={key.id}><div className="key-row">
           <div className="key-symbol">⚿</div><div className="row-main"><b>{key.name}</b><span>{key.room_name} · {key.code}</span>{key.holder && <small>У {key.holder}</small>}</div>
+          <button className="qr-button" onClick={() => setQrItem(qrItem === `key-${key.id}` ? "" : `key-${key.id}`)}>QR</button>
           <span className={key.available ? "pill available" : "pill busy"}>{key.available ? "Свободен" : "На руках"}</span>
           {key.available ? <button className="small-primary" onClick={() => void run(() => api(`/keys/${key.id}/checkout`, { method: "POST", body: JSON.stringify({ note: "" }) }))}>Получить</button>
             : (key.holder === user.name || user.role === "admin") ? <button className="small-button" onClick={() => void run(() => api(`/keys/${key.id}/return`, { method: "POST", body: JSON.stringify({ note: "" }) }))}>Вернуть</button>
             : <span className="muted-text">Недоступен</span>}
-        </div>)}</div>
+        </div>{qrItem === `key-${key.id}` && <div className="qr-view key-qr"><QRCodeSVG value={`key:${key.code}`} size={100} /><small>{key.code}</small></div>}</div>)}
         {!keys.length && <Empty text="Ключи ещё не добавлены." />}
       </>}
 

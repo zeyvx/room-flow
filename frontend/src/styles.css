@@ -181,3 +181,12 @@ input:focus, select:focus, textarea:focus { border-color: #91a9ff; box-shadow: 0
 @media (max-width: 1050px) { .schedule-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .schedule-form { grid-template-columns: 1fr 1fr; } .lesson-card { gap: 10px; padding: 12px; } }
 @media (max-width: 390px) { .schedule-form { grid-template-columns: 1fr; } }
+
+.qr-button { padding: 6px 9px; border: 1px solid #e2e8f4; border-radius: 7px; background: #fff; color: #315ee7; font-size: 10px; font-weight: 700; }
+.qr-view { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 12px; border: 1px solid #edf0f5; border-radius: 9px; background: #fff; }
+.qr-view small { color: #7d899d; font-size: 10px; }
+.key-wrap { border-bottom: 1px solid #f0f2f6; }
+.key-wrap:last-child { border-bottom: 0; }
+.key-wrap .key-row { border-bottom: 0; }
+.key-qr { margin: 0 14px 12px 67px; }
+@media (max-width: 700px) { .key-qr { margin-left: 12px; } }
