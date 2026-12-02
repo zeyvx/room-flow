@@ -142,6 +142,38 @@ def add_room(data: RoomData, user=Depends(current_user)):
         return {"id": cur.lastrowid}
 
 
+@app.patch("/api/rooms/{room_id}")
+def update_room(room_id: int, data: RoomData, user=Depends(current_user)):
+    admin(user)
+    with connect() as db:
+        result = db.execute(
+            "UPDATE rooms SET name=?,floor=?,description=? WHERE id=?",
+            (data.name, data.floor, data.description, room_id),
+        )
+        if result.rowcount == 0:
+            raise HTTPException(404, "Кабинет не найден")
+        db.commit()
+    return {"status": "ok"}
+
+
+@app.delete("/api/rooms/{room_id}")
+def delete_room(room_id: int, user=Depends(current_user)):
+    admin(user)
+    with connect() as db:
+        room = db.execute("SELECT id FROM rooms WHERE id=?", (room_id,)).fetchone()
+        if not room:
+            raise HTTPException(404, "Кабинет не найден")
+        used = db.execute(
+            "SELECT (SELECT COUNT(*) FROM keys WHERE room_id=?) + (SELECT COUNT(*) FROM schedule WHERE room_id=?)",
+            (room_id, room_id),
+        ).fetchone()[0]
+        if used:
+            raise HTTPException(409, "Нельзя удалить кабинет: к нему привязаны ключи или занятия")
+        db.execute("DELETE FROM rooms WHERE id=?", (room_id,))
+        db.commit()
+    return {"status": "ok"}
+
+
 @app.get("/api/keys")
 def keys(user=Depends(current_user)):
     with connect() as db:
@@ -157,6 +189,37 @@ def add_key(data: KeyData, user=Depends(current_user)):
         cur = db.execute("INSERT INTO keys(name,room_id) VALUES(?,?)", (data.name, data.room_id))
         db.commit()
         return {"id": cur.lastrowid}
+
+
+@app.patch("/api/keys/{key_id}")
+def update_key(key_id: int, data: KeyData, user=Depends(current_user)):
+    admin(user)
+    with connect() as db:
+        result = db.execute(
+            "UPDATE keys SET name=?,room_id=? WHERE id=?",
+            (data.name, data.room_id, key_id),
+        )
+        if result.rowcount == 0:
+            raise HTTPException(404, "Ключ не найден")
+        db.commit()
+    return {"status": "ok"}
+
+
+@app.delete("/api/keys/{key_id}")
+def delete_key(key_id: int, user=Depends(current_user)):
+    admin(user)
+    with connect() as db:
+        key = db.execute("SELECT holder_id FROM keys WHERE id=?", (key_id,)).fetchone()
+        if not key:
+            raise HTTPException(404, "Ключ не найден")
+        if key["holder_id"] is not None:
+            raise HTTPException(409, "Сначала верните ключ")
+        events = db.execute("SELECT COUNT(*) FROM key_events WHERE key_id=?", (key_id,)).fetchone()[0]
+        if events:
+            raise HTTPException(409, "Нельзя удалить ключ с историей операций")
+        db.execute("DELETE FROM keys WHERE id=?", (key_id,))
+        db.commit()
+    return {"status": "ok"}
 
 
 @app.post("/api/keys/{key_id}/checkout")
