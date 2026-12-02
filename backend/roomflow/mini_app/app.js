@@ -1,20 +1,62 @@
-const tg=window.Telegram&&window.Telegram.WebApp; if(tg){tg.ready();tg.expand();}
-const headers={}; if(tg&&tg.initData)headers['X-Telegram-Init-Data']=tg.initData;else headers['X-Dev-User-Id']='1';
-let me=null,rooms=[],users=[];const days=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
-async function api(path,options={}){const response=await fetch('/api'+path,{...options,headers:{...headers,'Content-Type':'application/json',...(options.headers||{})}});const data=await response.json();if(!response.ok)throw new Error(data.detail||'Ошибка запроса');return data;}
-async function run(fn){try{document.querySelector('#message').textContent='';await fn();}catch(e){document.querySelector('#message').textContent=e.message;}}
+const tg=window.Telegram&&window.Telegram.WebApp;
+if(tg){tg.ready();tg.expand();tg.setHeaderColor&&tg.setHeaderColor('#101d2d');tg.setBackgroundColor&&tg.setBackgroundColor('#f4f7f9');}
+const headers={};
+if(tg&&tg.initData)headers['X-Telegram-Init-Data']=tg.initData;else headers['X-Dev-User-Id']='1';
+let me=null,rooms=[],users=[];
+const days=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
+const $=s=>document.querySelector(s);
+function escapeHTML(value){return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));}
+async function api(path,options={}){const response=await fetch('/api'+path,{...options,headers:{...headers,'Content-Type':'application/json',...(options.headers||{})}});let data={};try{data=await response.json();}catch{}if(!response.ok)throw new Error(data.detail||'Не удалось выполнить запрос');return data;}
+function showMessage(message,type='error'){const el=$('#message');el.textContent=message;el.classList.remove('hidden','success');if(type==='success')el.classList.add('success');}
+function clearMessage(){$('#message').textContent='';$('#message').classList.add('hidden');}
+async function run(fn){clearMessage();try{await fn();}catch(error){showMessage(error.message||'Произошла ошибка');}}
 function values(form){return Object.fromEntries(new FormData(form).entries());}
-function page(name){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('hidden',x.id!==name));document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===name));run(()=>load(name));}
-document.querySelectorAll('nav button').forEach(x=>x.onclick=()=>page(x.dataset.page));
-function fillRooms(){['#key-form select','#schedule-form select[name=room_id]','#issue-form select'].forEach(s=>{const el=document.querySelector(s);if(el){const first=el.options[0].outerHTML;el.innerHTML=first+rooms.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('');}});}
-async function load(name){if(name==='home'){const d=await api('/dashboard');document.querySelector('#stats').innerHTML=[['Кабинеты',d.rooms],['Ключи',d.keys],['Свободно',d.free_keys],['Сотрудники',d.teachers],['Новые заявки',d.issues]].map(x=>'<div class="stat"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('');}
-if(name==='rooms'){rooms=await api('/rooms');fillRooms();document.querySelector('#room-list').innerHTML=rooms.map(r=>'<div class="card"><b>'+r.name+'</b><small>'+r.floor+' · '+r.description+' · Ключей: '+r.keys_count+'</small></div>').join('')||'Кабинетов пока нет';}
-if(name==='keys'){const data=await api('/keys');document.querySelector('#key-list').innerHTML=data.map(k=>'<div class="item"><div><b>'+k.name+'</b><small>'+k.room_name+' · '+(k.holder_name?'У '+k.holder_name:'Свободен')+'</small></div>'+(k.holder_id?'<button class="secondary" data-return="'+k.id+'">Вернуть</button>':'<button data-take="'+k.id+'">Получить</button>')+'</div>').join('')||'Ключей пока нет';document.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>run(async()=>{await api('/keys/'+b.dataset.take+'/checkout',{method:'POST'});load('keys');}));document.querySelectorAll('[data-return]').forEach(b=>b.onclick=()=>run(async()=>{await api('/keys/'+b.dataset.return+'/return',{method:'POST'});load('keys');}));}
-if(name==='schedule'){const data=await api('/schedule');document.querySelector('#schedule-list').innerHTML=data.map(l=>'<div class="item"><div><b>'+l.subject+' · '+l.start_time+'–'+l.end_time+'</b><small>'+days[l.weekday]+' · '+l.group_name+' · '+l.room_name+' · '+l.teacher_name+'</small></div>'+(me.role==='admin'?'<button data-delete="'+l.id+'">Удалить</button>':'')+'</div>').join('')||'Расписание пока пустое';document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>run(async()=>{await api('/schedule/'+b.dataset.delete,{method:'DELETE'});load('schedule');}));}
-if(name==='issues'){const data=await api('/issues');document.querySelector('#issue-list').innerHTML=data.map(i=>'<div class="item"><div><b>'+i.title+'</b><small>'+i.room_name+' · '+i.user_name+' · '+i.description+' · '+i.status+'</small></div>'+(me.role==='admin'?'<button data-done="'+i.id+'">Решена</button>':'')+'</div>').join('')||'Заявок пока нет';document.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>run(async()=>{await api('/issues/'+b.dataset.done+'?status=done',{method:'PATCH'});load('issues');}));}
-if(name==='history'){const data=await api('/history');document.querySelector('#history-list').innerHTML=data.map(e=>'<div class="item"><div><b>'+(e.action==='checkout'?'Получение':'Возврат')+': '+e.key_name+'</b><small>'+e.room_name+' · '+e.user_name+' · '+e.created_at+'</small></div></div>').join('')||'История пока пуста';}
-if(name==='users'&&me.role==='admin'){users=await api('/users');document.querySelector('#user-list').innerHTML=users.map(u=>'<div class="item"><div><b>'+u.name+'</b><small>'+u.telegram_id+' · '+u.role+'</small></div></div>').join('');}}
-async function refreshUsers(){users=await api('/users');document.querySelector('#schedule-form select[name=teacher_id]').innerHTML='<option value="">Преподаватель</option>'+users.map(u=>'<option value="'+u.id+'">'+u.name+'</option>').join('');}
-function submit(id,endpoint,convert){document.querySelector(id).onsubmit=e=>run(async()=>{e.preventDefault();const d=values(e.target);if(convert)convert(d);await api(endpoint,{method:'POST',body:JSON.stringify(d)});e.target.reset();load(id==='#room-form'?'rooms':id==='#key-form'?'keys':id==='#schedule-form'?'schedule':id==='#issue-form'?'issues':'users');if(id==='#user-form')await refreshUsers();});}
-submit('#room-form','/rooms');submit('#key-form','/keys',d=>d.room_id=Number(d.room_id));submit('#schedule-form','/schedule',d=>['room_id','teacher_id','weekday'].forEach(k=>d[k]=Number(d[k])));submit('#issue-form','/issues',d=>d.room_id=Number(d.room_id));submit('#user-form','/users',d=>d.telegram_id=Number(d.telegram_id));
-run(async()=>{me=await api('/me');document.querySelector('#user-name').textContent=me.name;if(me.role==='admin')document.body.classList.add('is-admin');await load('home');if(me.role==='admin'){await refreshUsers();}});
+function empty(text,icon='⌂'){return '<div class="empty-state"><span class="empty-icon">'+icon+'</span>'+escapeHTML(text)+'</div>';}
+function page(name){document.querySelectorAll('.page').forEach(el=>el.classList.toggle('hidden',el.id!==name));document.querySelectorAll('.nav-button').forEach(el=>el.classList.toggle('active',el.dataset.page===name));run(()=>load(name));window.scrollTo({top:0,behavior:'smooth'});}
+document.querySelectorAll('.nav-button').forEach(button=>button.addEventListener('click',()=>page(button.dataset.page)));
+document.querySelectorAll('[data-go]').forEach(button=>button.addEventListener('click',()=>page(button.dataset.go)));
+$('[data-home]').addEventListener('click',event=>{event.preventDefault();page('home');});
+function fillRooms(){['#key-form select','#schedule-form select[name=room_id]','#issue-form select'].forEach(selector=>{const el=$(selector);if(el){const first=el.options[0].outerHTML;el.innerHTML=first+rooms.map(room=>'<option value="'+room.id+'">'+escapeHTML(room.name)+'</option>').join('');}});}
+function statCard(label,value,icon,tone,note){return '<article class="stat-card"><div class="stat-top"><span>'+label+'</span><span class="stat-icon '+tone+'">'+icon+'</span></div><b class="stat-value">'+escapeHTML(value)+'</b><small class="stat-note">'+note+'</small></article>';}
+async function load(name){
+ if(name==='home'){
+  const d=await api('/dashboard');
+  $('#stats').innerHTML=statCard('Кабинеты',d.rooms,'▦','lilac','Всего помещений')+statCard('Ключи',d.keys,'⌑','mint','В системе')+statCard('Свободно',d.free_keys,'✓','blue','Доступны для выдачи')+statCard('Сотрудники',d.teachers,'♙','amber','В команде')+statCard('Новые заявки',d.issues,'⚑','rose','Требуют внимания');
+ }
+ if(name==='rooms'){
+  rooms=await api('/rooms');fillRooms();
+  $('#room-list').innerHTML=rooms.map(r=>'<article class="room-card"><h3>'+escapeHTML(r.name)+'</h3><div class="room-meta"><span class="pill">'+escapeHTML(r.floor||'Этаж не указан')+'</span><span class="pill">Ключей: '+escapeHTML(r.keys_count)+'</span></div>'+(r.description?'<small class="item-sub">'+escapeHTML(r.description)+'</small>':'')+'</article>').join('')||empty('Кабинетов пока нет. Добавьте первый кабинет.','▦');
+ }
+ if(name==='keys'){
+  const data=await api('/keys');
+  $('#key-list').innerHTML=data.map(k=>'<article class="list-item"><div class="item-main"><h3 class="item-title">'+escapeHTML(k.name)+'</h3><small class="item-sub">'+escapeHTML(k.room_name)+'</small><span class="status '+(k.holder_id?'busy':'')+'">'+(k.holder_id?'Выдан: '+escapeHTML(k.holder_name):'Свободен')+'</span></div><div class="item-actions">'+(k.holder_id?'<button class="action-button" data-return="'+k.id+'">Вернуть ключ</button>':'<button class="action-button" data-take="'+k.id+'">Получить ключ</button>')+'</div></article>').join('')||empty('Ключей пока нет.','⌑');
+  document.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>run(async()=>{await api('/keys/'+b.dataset.take+'/checkout',{method:'POST'});showMessage('Ключ успешно выдан.','success');await load('keys');}));
+  document.querySelectorAll('[data-return]').forEach(b=>b.onclick=()=>run(async()=>{await api('/keys/'+b.dataset.return+'/return',{method:'POST'});showMessage('Ключ успешно возвращён.','success');await load('keys');}));
+ }
+ if(name==='schedule'){
+  const data=await api('/schedule');
+  $('#schedule-list').innerHTML=data.map(l=>'<article class="list-item"><div class="item-main"><h3 class="item-title">'+escapeHTML(l.subject)+'</h3><small class="item-sub">'+escapeHTML(l.group_name||'Группа не указана')+' · '+escapeHTML(l.room_name)+' · '+escapeHTML(l.teacher_name)+'</small><span class="status">'+escapeHTML(days[l.weekday]||'')+' · '+escapeHTML(l.start_time)+'–'+escapeHTML(l.end_time)+'</span></div>'+(me.role==='admin'?'<div class="item-actions"><button class="action-button danger" data-delete="'+l.id+'">Удалить</button></div>':'')+'</article>').join('')||empty('Расписание пока не добавлено.','▤');
+  document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>run(async()=>{if(!confirm('Удалить это занятие?'))return;await api('/schedule/'+b.dataset.delete,{method:'DELETE'});await load('schedule');showMessage('Занятие удалено.','success');}));
+ }
+ if(name==='issues'){
+  const data=await api('/issues');
+  $('#issue-list').innerHTML=data.map(i=>'<article class="list-item"><div class="item-main"><h3 class="item-title">'+escapeHTML(i.title)+'</h3><small class="item-sub">'+escapeHTML(i.room_name)+' · '+escapeHTML(i.user_name)+'</small>'+(i.description?'<small class="item-sub">'+escapeHTML(i.description)+'</small>':'')+'<span class="status '+(i.status==='done'?'done':'busy')+'">'+(i.status==='done'?'Решена':'Ожидает решения')+'</span></div>'+(me.role==='admin'&&i.status!=='done'?'<div class="item-actions"><button class="action-button" data-done="'+i.id+'">Отметить решённой</button></div>':'')+'</article>').join('')||empty('Заявок пока нет.','⚑');
+  document.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>run(async()=>{await api('/issues/'+b.dataset.done+'?status=done',{method:'PATCH'});await load('issues');showMessage('Заявка отмечена как решённая.','success');}));
+ }
+ if(name==='history'){
+  const data=await api('/history');
+  $('#history-list').innerHTML=data.map(e=>'<article class="list-item"><div class="item-main"><h3 class="item-title">'+(e.action==='checkout'?'Ключ выдан':'Ключ возвращён')+': '+escapeHTML(e.key_name)+'</h3><small class="item-sub">'+escapeHTML(e.room_name)+' · '+escapeHTML(e.user_name)+'</small><small class="item-sub">'+escapeHTML(e.created_at)+'</small></div><span class="status '+(e.action==='checkout'?'busy':'')+'">'+(e.action==='checkout'?'Выдача':'Возврат')+'</span></article>').join('')||empty('Операций пока нет.','↺');
+ }
+ if(name==='users'&&me.role==='admin'){
+  users=await api('/users');
+  $('#user-list').innerHTML=users.map(u=>'<article class="list-item"><div class="item-main"><h3 class="item-title">'+escapeHTML(u.name)+'</h3><small class="item-sub">Telegram ID: '+escapeHTML(u.telegram_id)+'</small></div><span class="status">'+(u.role==='admin'?'Администратор':'Преподаватель')+'</span></article>').join('')||empty('Сотрудников пока нет.','♙');
+ }
+}
+async function refreshUsers(){users=await api('/users');$('#schedule-form select[name=teacher_id]').innerHTML='<option value="">Выберите преподавателя</option>'+users.filter(u=>u.role!=='admin').map(u=>'<option value="'+u.id+'">'+escapeHTML(u.name)+'</option>').join('');}
+function submit(id,endpoint,convert,after){$(id).onsubmit=event=>{event.preventDefault();run(async()=>{const form=event.target;const data=values(form);if(convert)convert(data);await api(endpoint,{method:'POST',body:JSON.stringify(data)});form.reset();if(after)await after();const target=id==='#room-form'?'rooms':id==='#key-form'?'keys':id==='#schedule-form'?'schedule':id==='#issue-form'?'issues':'users';await load(target);showMessage('Изменения сохранены.','success');});};}
+submit('#room-form','/rooms',null);
+submit('#key-form','/keys',data=>data.room_id=Number(data.room_id));
+submit('#schedule-form','/schedule',data=>['room_id','teacher_id','weekday'].forEach(key=>data[key]=Number(data[key])));
+submit('#issue-form','/issues',data=>data.room_id=Number(data.room_id));
+submit('#user-form','/users',data=>data.telegram_id=Number(data.telegram_id),refreshUsers);
+run(async()=>{me=await api('/me');$('#user-name').textContent=me.name||'Пользователь';if(me.role==='admin')document.body.classList.add('is-admin');await load('home');if(me.role==='admin')await refreshUsers();});
